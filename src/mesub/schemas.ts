@@ -136,6 +136,8 @@ export const WEBHOOK_EVENTS = [
     'subscription.access_revoked',
     'subscription.paused',
     'subscription.unpaused',
+    'purchase.paid',
+    'purchase.canceled',
 ] as const;
 
 /** How long a text somebody else wrote may be before it is cut. */
