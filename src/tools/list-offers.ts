@@ -40,7 +40,7 @@ export const listOffers = defineTool({
     description:
         'List what the project sells once, newest first, whatever their state: a lifetime ' +
         'access or a pass of some days, its price and token, and the access slug it grants. ' +
-        'A paid purchase grants that slug as a subscription to a plan of it does. For how ' +
+        'A paid purchase grants that slug as a subscription to one of its plans does. For how ' +
         'plans and offers share a slug use `list_accesses`; for subscription plans ' +
         '`list_plans`. Quote `amount_display`, never convert `amount`. Changes nothing.',
     inputSchema: z.strictObject({ project: projectInput('one') }),
