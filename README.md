@@ -1,6 +1,6 @@
 # Mesub MCP server
 
-Mesub is recurring payments on Solana, non-custodial. This is its [Model Context Protocol](https://modelcontextprotocol.io) server: a merchant connects their AI tool to it, and the agent can then read the Mesub projects of the merchant's organization, or the one project they pinned it to, and act on them, the way the merchant would in the dashboard.
+Mesub is recurring and one-time payments on Solana, non-custodial. This is its [Model Context Protocol](https://modelcontextprotocol.io) server: a merchant connects their AI tool to it, and the agent can then read the Mesub projects of the merchant's organization, or the one project they pinned it to, and act on them, the way the merchant would in the dashboard.
 
 It is a thin layer over the Mesub HTTP API. A tool is one call to that API and a mapping of its answer: no business logic lives here.
 
@@ -16,7 +16,7 @@ It is a thin layer over the Mesub HTTP API. A tool is one call to that API and a
 
 Hosted by Mesub at `https://mcp.mesub.io/mcp`, against the production API: there is nothing to install and nothing to run on the merchant's side.
 
-What exists in this repository: the transport, authorization, the client for the Mesub API, and 24 tools. What it is tested against, on every push, is a stand-in for the Mesub API.
+What exists in this repository: the transport, authorization, the client for the Mesub API, and 26 tools. What it is tested against, on every push, is a stand-in for the Mesub API.
 
 ## Connect
 
@@ -53,11 +53,11 @@ There is no API key to paste and none to create: the sign-in in the browser is t
 
 ## Tools
 
-24 tools. Each describes itself and its arguments to the agent, so there is nothing to learn: ask in plain words. The last column is what the server tells the AI tool about each one, from which the tool decides whether to ask its user first.
+26 tools. Each describes itself and its arguments to the agent, so there is nothing to learn: ask in plain words. The last column is what the server tells the AI tool about each one, from which the tool decides whether to ask its user first.
 
 <!-- tools:start (written by `pnpm readme:tools`, do not edit) -->
 
-**Read** (15). They change nothing.
+**Read** (17). They change nothing.
 
 | Tool                      | What it does                               | What a client is told |
 | ------------------------- | ------------------------------------------ | --------------------- |
@@ -67,6 +67,8 @@ There is no API key to paste and none to create: the sign-in in the browser is t
 | `get_project`             | Read the project                           | Read-only             |
 | `list_plans`              | List the plans                             | Read-only             |
 | `get_plan`                | Read one plan                              | Read-only             |
+| `list_offers`             | List the one-time offers                   | Read-only             |
+| `list_accesses`           | List the accesses                          | Read-only             |
 | `list_subscriptions`      | List the subscriptions                     | Read-only             |
 | `get_subscription`        | Read one subscription                      | Read-only             |
 | `check_access`            | Check a customer's access                  | Read-only             |
