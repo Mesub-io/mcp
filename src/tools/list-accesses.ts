@@ -12,7 +12,15 @@ function accessOut(access: AgentAccess) {
         id: access.id,
         slug: access.slug,
         name: access.name,
-        plans: access.plans.slice(0, MAX_NESTED_ITEMS),
+        aliases: access.aliases.slice(0, MAX_NESTED_ITEMS),
+        plans: access.plans.slice(0, MAX_NESTED_ITEMS).map((plan) => ({
+            id: plan.id,
+            slug: plan.slug,
+            name: plan.name,
+            status: plan.status,
+            fixed: plan.fixed,
+            fixed_reason: plan.fixedReason,
+        })),
         offers: access.offers.slice(0, MAX_NESTED_ITEMS),
         slug_fixed: access.slugFixed,
         created_at: access.createdAt,
@@ -27,7 +35,10 @@ export const listAccesses = defineTool({
         'subscription plans and one-time offers that grant it, oldest first. A customer has ' +
         'the slug through any of them, and `check_access` asks about it. Use it to see how ' +
         'plans and offers are grouped; for prices use `list_offers` or `list_plans`. ' +
-        'Changes nothing.',
+        'Changes nothing. No tool changes an access: to create one, put a plan in, take ' +
+        'one out or rename one, explain the change (every subscriber of a plan put in gets ' +
+        "the access's slug) and send the merchant to Accesses in the dashboard. Nobody sets " +
+        'a slug.',
     inputSchema: z.strictObject({ project: projectInput('one') }),
     outputSchema: z.object({
         accesses: z.array(
@@ -35,12 +46,26 @@ export const listAccesses = defineTool({
                 id: z.string(),
                 slug: z.string(),
                 name: z.string(),
+                aliases: z
+                    .array(z.string())
+                    .describe('Slugs merged into it: `check_access` answers them for it.'),
                 plans: z.array(
                     z.object({
                         id: z.string(),
                         slug: z.string().nullable(),
                         name: z.string().nullable(),
                         status: state(PLAN_STATUSES),
+                        fixed: z
+                            .boolean()
+                            .nullable()
+                            .describe('It cannot be taken out of the access. Null: not said.'),
+                        fixed_reason: z
+                            .string()
+                            .nullable()
+                            .describe(
+                                '`gives_slug`: the access wears its slug. `buyers_hold_slug`: ' +
+                                    'buyers hold the access under it.',
+                            ),
                     }),
                 ),
                 offers: z.array(
@@ -72,6 +97,7 @@ export const listAccesses = defineTool({
             all.some(
                 (access) =>
                     access.plans.length > MAX_NESTED_ITEMS ||
+                    access.aliases.length > MAX_NESTED_ITEMS ||
                     access.offers.length > MAX_NESTED_ITEMS,
             );
 

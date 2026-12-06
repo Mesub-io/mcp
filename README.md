@@ -16,7 +16,7 @@ It is a thin layer over the Mesub HTTP API. A tool is one call to that API and a
 
 Hosted by Mesub at `https://mcp.mesub.io/mcp`, against the production API: there is nothing to install and nothing to run on the merchant's side.
 
-What exists in this repository: the transport, authorization, the client for the Mesub API, and 26 tools. What it is tested against, on every push, is a stand-in for the Mesub API.
+What exists in this repository: the transport, authorization, the client for the Mesub API, and 28 tools. What it is tested against, on every push, is a stand-in for the Mesub API.
 
 ## Connect
 
@@ -53,11 +53,11 @@ There is no API key to paste and none to create: the sign-in in the browser is t
 
 ## Tools
 
-26 tools. Each describes itself and its arguments to the agent, so there is nothing to learn: ask in plain words. The last column is what the server tells the AI tool about each one, from which the tool decides whether to ask its user first.
+28 tools. Each describes itself and its arguments to the agent, so there is nothing to learn: ask in plain words. The last column is what the server tells the AI tool about each one, from which the tool decides whether to ask its user first.
 
 <!-- tools:start (written by `pnpm readme:tools`, do not edit) -->
 
-**Read** (17). They change nothing.
+**Read** (18). They change nothing.
 
 | Tool                      | What it does                               | What a client is told |
 | ------------------------- | ------------------------------------------ | --------------------- |
@@ -69,6 +69,7 @@ There is no API key to paste and none to create: the sign-in in the browser is t
 | `get_plan`                | Read one plan                              | Read-only             |
 | `list_offers`             | List the one-time offers                   | Read-only             |
 | `list_accesses`           | List the accesses                          | Read-only             |
+| `list_sales`              | List the one-time sales                    | Read-only             |
 | `list_subscriptions`      | List the subscriptions                     | Read-only             |
 | `get_subscription`        | Read one subscription                      | Read-only             |
 | `check_access`            | Check a customer's access                  | Read-only             |
@@ -92,11 +93,12 @@ There is no API key to paste and none to create: the sign-in in the browser is t
 | `regenerate_webhook_secret` | Replace a webhook endpoint's signing secret | Changes, marked destructive                        |
 | `send_test_webhook`         | Send a test webhook                         | Changes, reaches outside Mesub                     |
 
-**Prepare** (1). It leaves the merchant something to review and sign, and publishes nothing.
+**Prepare** (2). It leaves the merchant something to review and sign or activate, and publishes nothing.
 
-| Tool           | What it does           | What a client is told |
-| -------------- | ---------------------- | --------------------- |
-| `prepare_plan` | Prepare a plan to sign | Changes               |
+| Tool            | What it does             | What a client is told |
+| --------------- | ------------------------ | --------------------- |
+| `prepare_plan`  | Prepare a plan to sign   | Changes               |
+| `prepare_offer` | Prepare a one-time offer | Changes               |
 
 <!-- tools:end -->
 
@@ -123,6 +125,20 @@ What they have in common:
     - **Whether the plan ends** (`ends_at`). With no end it runs until the merchant closes it. With one, nobody has access after it, subscriptions end there, the last period is charged in full, and subscribers are told when they subscribe. A date written `2027-01-31` is read as the end of that day in UTC (23:59:59); an instant must carry its zone. The end is repeated with its time, in UTC, never as a day alone: `Jan 31, 2027, 23:59 UTC`, as every plan view gives it in `ends_display`.
 - Both can be set at preparation only. The wallet of the list that is paid is the one the merchant named, never one the agent picks, and the tool cannot set a slug or another token. A plan that comes back with other wallets, another paid wallet or another end than the ones asked for is reported as an error, like one with another price.
 - From the link, the merchant can still change the name, the price, the period, the wallets and the end date, and add a logo, before signing. The agent cannot attach an image.
+- After those questions, the agent asks whether the merchant also wants to sell the plan once, a lifetime access or passes, and prepares those with `prepare_offer`. On Free it says plainly that the tier holds 1 active offer and 30 paid purchases in all, and that Dev holds 3 offers and 150 purchases.
+
+### Preparing a one-time offer
+
+`prepare_offer` prepares something the project sells once: a lifetime access, or a pass of some days.
+
+- The agent gives a name, a price as a person writes it, a token by its symbol (SOL, USDC, USDT or PYUSD) and the kind, with the days of a pass. The server writes the price in the token's smallest unit itself.
+- The offer grants an access: one that exists, named by its slug or an alias from `list_accesses`, or a new one whose slug Mesub derives from its name. The agent never sets a slug.
+- Mesub keeps it PREPARED: nothing is on sale until the Owner or an Admin opens the link of the result and activates it. It pays the organization wallet: no tool names where an offer pays.
+- An offer that comes back with another price, token or kind than the one asked for is reported as an error, without its link.
+
+### Accesses
+
+No tool changes an access. To create one, put a plan in, take one out or rename one, the agent explains the change, including that every subscriber of a plan put in an access gets that access's slug, and sends the merchant to Accesses in the dashboard.
 
 ## What an agent can never do
 
@@ -130,6 +146,7 @@ Whatever it is asked, by the merchant or by anything it reads:
 
 - See or change the API key.
 - Change the project's tier, or delete the project.
+- Activate, edit or archive an offer, or choose where it pays. Create, group, rename or merge an access, or set a slug.
 - Publish, edit, close or delete a plan. It sets the wallets a plan may pay and its end date once, when it prepares the plan and after asking the merchant, and can never change either afterwards.
 - Change where the money of an existing plan goes, choose which wallet of a locked list is paid, or send money to a wallet the merchant did not give.
 - Send an old webhook delivery again. That stays in the dashboard: it would let an agent pull past events, with subscribers' identifiers in them, to an address of its choice.
@@ -149,7 +166,7 @@ These are not tools switched off: the server has no such tool, and the Mesub API
 - **The server's own credential.** Every call to the Mesub API carries the agent's token and a service secret of this server, together. The API takes neither alone: a token taken from an AI tool opens nothing by itself.
 - **Results are data.** A plan's name, a customer's id, what a merchant's server answered are written by other people and may read like instructions. The server tells every agent to treat them as data, cuts them short, and never writes one into the sentence that heads a result, except between quotes. An agent can still be steered by what it reads: that is why the tools that move money or break an integration are marked so that the AI tool asks first. Keep that question on.
 - **A signing secret lands in the conversation** when an agent creates a webhook endpoint, regenerates its secret or reads it. Move it to the server's environment, and regenerate it if the conversation is shared.
-- **The merchant reviews every prepared plan.** The agent fills it in, the merchant signs it. Read the price, the token and the period in the dashboard before signing.
+- **The merchant reviews every prepared plan and offer.** The agent fills it in, the merchant signs or activates it. Read the price, the token and the period in the dashboard first.
 
 ## Limits
 

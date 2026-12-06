@@ -139,7 +139,9 @@ export const WEBHOOK_EVENTS = [
     'purchase.paid',
     'purchase.canceled',
 ] as const;
-export const OFFER_STATUSES = ['ACTIVE', 'STOPPED', 'ARCHIVED'] as const;
+export const OFFER_STATUSES = ['PREPARED', 'ACTIVE', 'STOPPED', 'ARCHIVED'] as const;
+/** What grants a customer access: a subscription, or a paid one-time purchase. */
+export const ACCESS_SOURCES = ['subscription', 'purchase'] as const;
 export const ACCESS_KINDS = ['LIFETIME', 'PASS'] as const;
 
 /** How long a text somebody else wrote may be before it is cut. */
@@ -318,6 +320,9 @@ export const agentProjectSchema = z.object({
         tier,
         plans: metered,
         subscribers: metered,
+        // One-time offers and paid purchases against the tier. Null from an API older than them.
+        offers: metered.nullish().default(null),
+        purchases: metered.nullish().default(null),
         byPlan: z.array(
             z.object({
                 planId: id,
@@ -574,6 +579,10 @@ const accessAnswerSchema = z.object({
     // The subscription the answer is about. Absent from an API older than it: null then.
     subscription_id: id.nullish().transform((value) => value ?? null),
     access: z.boolean(),
+    // What grants it: a subscription or a paid purchase. Null without access, and from an older API.
+    source: code()
+        .nullish()
+        .transform((value) => value ?? null),
     status: code(),
     paused: z.boolean(),
     end_reason: code().nullable(),
@@ -727,6 +736,28 @@ const totals = z.object({
     unpriced: count,
 });
 
+/** One-time sales over a window: counted, and summed per token. */
+const salesTotals = z.object({
+    count,
+    // The priced tokens only, at today's price.
+    amountUsd: usd,
+    // Sales in a token nobody prices today, outside amountUsd.
+    unpriced: count,
+    byToken: z.array(
+        z.object({
+            assetId: plain,
+            token: z.object({
+                symbol: z.string().max(20).nullable(),
+                mint: plain.nullable(),
+                decimals,
+            }),
+            count,
+            amount,
+            amountUsd: usd.nullable(),
+        }),
+    ),
+});
+
 /** `GET /agent/overview`. */
 export const agentOverviewSchema = z.object({
     overview: z.object({
@@ -764,6 +795,11 @@ export const agentOverviewSchema = z.object({
             }),
         ),
         activity: z.array(z.object({ day: plain, pulls: count })),
+        // One-time sales, the window and the one before. Null from an API older than them.
+        sales: z
+            .object({ current: salesTotals, previous: salesTotals.nullable() })
+            .nullish()
+            .default(null),
         cards: z.object({
             activeSubscriptions: count,
             renewalRate: z.number().nullable(),
@@ -829,21 +865,65 @@ const offerSchema = z.object({
     status: code(),
     // Null for an asset no longer on the list of tokens.
     token: z.string().max(20).nullable(),
+    // Null for native SOL, and from an API older than the field.
+    mint: plain.nullish().default(null),
     // CAIP-19: `<chain>/token:<mint>`, or `<chain>/slip44:501` for SOL.
     assetId: plain,
     decimals,
     amount,
+    // At the latest price known; null for a token with no price, and from an older API.
+    amountUsd: usd.nullish().default(null),
     accessKind: code(),
     // A pass's length; null on a lifetime.
     accessDays: count.nullable(),
     payoutAddress: plain,
     stopsWithPlans: z.boolean(),
+    // The agent that prepared it, by the name its application gave itself. Null: the merchant made it.
+    preparedBy: z
+        .object({ clientName: text(MAX_NAME_LENGTH), at: date })
+        .nullish()
+        .default(null),
     createdAt: date,
+    // Where a PREPARED offer is reviewed and activated; null on any other, and from an older API.
+    reviewUrl: link.nullish().default(null),
 });
 export type Offer = z.infer<typeof offerSchema>;
 
 /** `GET /agent/offers`. */
 export const agentOffersSchema = z.array(offerSchema);
+
+/** `POST /agent/offers`: the offer just prepared, where it is activated, and the project. */
+export const preparedOfferSchema = offerSchema.extend({
+    reviewUrl: link,
+    nextStep: text(MAX_REASON_LENGTH),
+    project: projectEcho,
+});
+export type PreparedOffer = z.infer<typeof preparedOfferSchema>;
+
+/** `GET /agent/sales`: the project's paid purchases, newest first, a page at a time. */
+export const agentSalePageSchema = z.object({
+    data: z.array(
+        z.object({
+            id,
+            offer: z.object({ id, name: text(MAX_NAME_LENGTH) }),
+            access: z.object({ slug: plain }),
+            externalId,
+            buyerAddress: plain.nullable(),
+            // Null for an asset no longer on the list of tokens.
+            token: z.string().max(20).nullable(),
+            assetId: plain,
+            decimals,
+            amountDue: amount,
+            amountPaid: amount,
+            amountRefunded: amount,
+            txId: plain.nullable(),
+            paidAt: date,
+        }),
+    ),
+    hasMore: z.boolean(),
+});
+export type AgentSalePage = z.infer<typeof agentSalePageSchema>;
+export type AgentSale = AgentSalePage['data'][number];
 
 /** `GET /agent/accesses`: what a customer is given, by slug, and the plans and offers that give it. */
 export const agentAccessesSchema = z.array(
@@ -851,12 +931,20 @@ export const agentAccessesSchema = z.array(
         id,
         slug: plain,
         name: text(MAX_NAME_LENGTH),
+        // The slugs merged into it, which answer for it too. Empty from an older API.
+        aliases: z
+            .array(plain)
+            .nullish()
+            .transform((value) => value ?? []),
         plans: z.array(
             z.object({
                 id,
                 slug: plain.nullable(),
                 name: text(MAX_NAME_LENGTH).nullable(),
                 status: code(),
+                // Whether it cannot be taken out of the access, and why. Absent from an older API.
+                fixed: z.boolean().nullish().default(null),
+                fixedReason: code().nullish().default(null),
             }),
         ),
         offers: z.array(z.object({ id, name: text(MAX_NAME_LENGTH), status: code() })),

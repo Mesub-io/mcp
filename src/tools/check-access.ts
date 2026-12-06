@@ -1,6 +1,6 @@
 import * as z from 'zod';
 
-import { ACCESS_STATUSES, PAYMENT_STATUSES } from '../mesub/schemas.js';
+import { ACCESS_SOURCES, ACCESS_STATUSES, PAYMENT_STATUSES } from '../mesub/schemas.js';
 import { DATA_NOTICE, known, plural } from '../text.js';
 import { projectInput } from './inputs.js';
 import { capped, MAX_LIST_ITEMS } from './limits.js';
@@ -19,7 +19,7 @@ import { defineTool } from './tool.js';
 
 const answerOutput = z.object({
     wallet: z.string().nullable().describe('The wallet that pays. Null: nothing on this plan.'),
-    plan: z.string().describe('The slug of the plan.'),
+    plan: z.string().describe('The slug asked about: an access, an alias of one, or a plan.'),
     subscription_id: z
         .string()
         .nullable()
@@ -29,7 +29,15 @@ const answerOutput = z.object({
         ),
     access: z
         .boolean()
-        .describe('Whether the customer may use the plan now: the only field a gate reads.'),
+        .describe('Whether the customer may use it now: the only field a gate reads.'),
+    source: z
+        .string()
+        .nullable()
+        .describe(
+            'What grants `access`: `subscription`, or `purchase` (a paid one-time purchase). ' +
+                "Null without access. The other fields stay the subscription's, `status` " +
+                '`none` when there is none.',
+        ),
     status: z.string().describe('`none`: the customer has no subscription to the plan.'),
     paused: z.boolean(),
     end_reason: endReason(),
@@ -57,8 +65,9 @@ const answerOutput = z.object({
         .string()
         .nullable()
         .describe(
-            'When access ends unless a charge renews it. Null while `access` is false. ' +
-                'Under a block (`blocked_since`), access is never true past it.',
+            'When access ends unless a charge renews it. Null while `access` is false, and ' +
+                'on a lifetime purchase, which never ends. On a pass, its end. Under a block ' +
+                '(`blocked_since`), access is never true past it.',
         ),
     next_charge_at: z.string().nullable(),
     next_retry_at: z.string().nullable(),
@@ -98,12 +107,13 @@ export const checkAccess = defineTool({
     name: 'check_access',
     title: "Check a customer's access",
     description:
-        'Ask whether one customer may use a plan right now, and why: the same answer the ' +
+        'Ask whether one customer may use a plan or an access right now, and why: the same answer the ' +
         "merchant's own server gets from Mesub when it gates a feature. Use it when the " +
         'merchant asks "does this customer have access" or "why was this user locked out". ' +
         "Name the customer by exactly one of their wallet, the merchant's own id for them, " +
-        'or their email. With a plan slug it answers for that plan; without one, for every ' +
-        'plan of the project the customer has. No subscription is a normal answer ' +
+        'or their email. With a slug (an access, an alias, or a plan) it answers for it, ' +
+        'one-time purchases included (`source`); without one, for every plan and access ' +
+        'the customer has. No subscription is a normal answer ' +
         '(`access: false`, status `none`), not an error. Gate on `access` alone; ' +
         '`stop_reason` and `end_reason` say why it stopped or ended, `closable` whether the ' +
         'subscriber can now close it on Solana to get its deposit back. An answer with ' +
@@ -143,7 +153,10 @@ export const checkAccess = defineTool({
                 .max(100)
                 .regex(PLAN_SLUG, 'A plan slug: lowercase letters, digits and single hyphens.')
                 .optional()
-                .describe('The slug of a plan, not its id. Left out: every plan the customer has.'),
+                .describe(
+                    'A slug, not an id: an access or an alias of one (`list_accesses`), or a ' +
+                        'plan. Left out: every one the customer has.',
+                ),
             attempts: z
                 .boolean()
                 .optional()
@@ -184,7 +197,11 @@ export const checkAccess = defineTool({
                     revalidate_after: answer.revalidate_after,
                 },
                 text:
-                    `Access is ${answer.access ? 'granted' : 'refused'} on that plan: status ` +
+                    `Access is ${answer.access ? 'granted' : 'refused'} on that slug` +
+                    (answer.source === null
+                        ? ''
+                        : ` through a ${known(answer.source, ACCESS_SOURCES)}`) +
+                    ': status ' +
                     `${known(answer.status, ACCESS_STATUSES)}, payment ` +
                     `${known(answer.payment_status, PAYMENT_STATUSES)}` +
                     `${answer.paused ? ', paused' : ''}.${blockInWords(answer)} ${DATA_NOTICE}`,

@@ -12,7 +12,44 @@ import { defineTool } from './tool.js';
 const mintOf = (assetId: string) =>
     /\/token:([1-9A-HJ-NP-Za-km-z]{32,44})$/.exec(assetId)?.[1] ?? assetId;
 
-function offerOut(offer: Offer) {
+/** An amount of an offer or a sale as a person reads it. */
+export const assetAmount = (
+    amount: string,
+    asset: { token: string | null; assetId: string; decimals: number | null },
+) => displayAmount(amount, asset.decimals, { symbol: asset.token, mint: mintOf(asset.assetId) });
+
+/** One offer, as `list_offers` and `prepare_offer` return it. */
+export const offerOutput = z.object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string().nullable(),
+    status: state(
+        OFFER_STATUSES,
+        'PREPARED: an agent prepared it, it sells nothing until the merchant activates it. ' +
+            'STOPPED: its plans stopped, it sells no more.',
+    ),
+    access_slug: z.string().describe('What `check_access` asks about.'),
+    access_name: z.string(),
+    token: z.string().nullable(),
+    amount: z.string().describe('In the smallest unit of the token.'),
+    amount_display: z.string(),
+    amount_usd: z.string().nullable().describe('At the latest price. Null: no price.'),
+    access_kind: state(ACCESS_KINDS),
+    access_days: z.number().nullable().describe("A pass's days; null on a lifetime."),
+    payout_address: z.string().describe('The wallet a sale pays.'),
+    stops_with_plans: z.boolean().describe('It stops selling when the plans of its access stop.'),
+    prepared_by: z
+        .object({ client_name: z.string(), at: z.string() })
+        .nullable()
+        .describe('The agent that prepared it. Null: the merchant made it.'),
+    review_url: z
+        .string()
+        .nullable()
+        .describe('On a PREPARED offer: where the merchant reviews and activates it. Else null.'),
+    created_at: z.string(),
+});
+
+export function offerOut(offer: Offer): z.input<typeof offerOutput> {
     return {
         id: offer.id,
         name: offer.name,
@@ -22,14 +59,17 @@ function offerOut(offer: Offer) {
         access_name: offer.access.name,
         token: offer.token,
         amount: offer.amount,
-        amount_display: displayAmount(offer.amount, offer.decimals, {
-            symbol: offer.token,
-            mint: mintOf(offer.assetId),
-        }),
+        amount_display: assetAmount(offer.amount, offer),
+        amount_usd: offer.amountUsd,
         access_kind: offer.accessKind,
         access_days: offer.accessDays,
         payout_address: offer.payoutAddress,
         stops_with_plans: offer.stopsWithPlans,
+        prepared_by: offer.preparedBy && {
+            client_name: offer.preparedBy.clientName,
+            at: offer.preparedBy.at,
+        },
+        review_url: offer.reviewUrl,
         created_at: offer.createdAt,
     };
 }
@@ -42,29 +82,11 @@ export const listOffers = defineTool({
         'access or a pass of some days, its price and token, and the access slug it grants. ' +
         'A paid purchase grants that slug as a subscription to one of its plans does. For how ' +
         'plans and offers share a slug use `list_accesses`; for subscription plans ' +
-        '`list_plans`. Quote `amount_display`, never convert `amount`. Changes nothing.',
+        '`list_plans`; for what sold, `list_sales`. Quote `amount_display`, never convert ' +
+        '`amount`. Changes nothing.',
     inputSchema: z.strictObject({ project: projectInput('one') }),
     outputSchema: z.object({
-        offers: z.array(
-            z.object({
-                id: z.string(),
-                name: z.string(),
-                description: z.string().nullable(),
-                status: state(OFFER_STATUSES, 'STOPPED: its plans stopped, it sells no more.'),
-                access_slug: z.string().describe('What `check_access` asks about.'),
-                access_name: z.string(),
-                token: z.string().nullable(),
-                amount: z.string().describe('In the smallest unit of the token.'),
-                amount_display: z.string(),
-                access_kind: state(ACCESS_KINDS),
-                access_days: z.number().nullable().describe("A pass's days; null on a lifetime."),
-                payout_address: z.string().describe('The wallet a sale pays.'),
-                stops_with_plans: z
-                    .boolean()
-                    .describe('It stops selling when the plans of its access stop.'),
-                created_at: z.string(),
-            }),
-        ),
+        offers: z.array(offerOutput),
         total: z.number(),
         truncated: z.boolean(),
     }),

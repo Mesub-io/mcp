@@ -19,7 +19,7 @@ export const getProject = defineTool({
     description:
         'Read one Mesub project and its usage: its name, its tier (Free, Dev or Business), what it pays ' +
         'Mesub for that tier, and how many plans and subscribers it has against what the ' +
-        'tier allows, plan by plan. Use it to answer which tier a project is on, or how close ' +
+        'tier allows, plan by plan, and its one-time offers and paid purchases against theirs. Use it to answer which tier a project is on, or how close ' +
         'it is to a cap. For the projects this connection reaches, their ids and names, use ' +
         '`list_projects`. For what each plan charges use `list_plans`; for revenue and failed ' +
         'charges use `get_overview`. Changes nothing.',
@@ -31,6 +31,8 @@ export const getProject = defineTool({
             tier: state(TIERS),
             plans: metered,
             subscribers: metered.describe('Distinct wallets over every plan.'),
+            offers: metered.nullable().describe('One-time offers, active and prepared.'),
+            purchases: metered.nullable().describe('Paid one-time purchases, in all.'),
             by_plan: z.array(
                 z.object({
                     plan_id: z.string(),
