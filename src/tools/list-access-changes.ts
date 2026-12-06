@@ -4,6 +4,7 @@ import {
     ACCESS_CHANGE_KINDS,
     ACCESS_CHANGE_STATUSES,
     type AccessChange,
+    STALE_CODES,
 } from '../mesub/schemas.js';
 import { DATA_NOTICE, plural, tally } from '../text.js';
 import { projectInput } from './inputs.js';
@@ -52,6 +53,8 @@ export const accessChangeOutput = z.object({
         .nullable()
         .describe('What applying it moves, as of now. Null once not PENDING.'),
     reason: z.string().nullable().describe('Why it went STALE. Else null.'),
+    stale_code: state(STALE_CODES, 'Why it went STALE. Else null.').nullable(),
+    stale_advice: z.string().nullable().describe('On a STALE one: what to do. Else null.'),
     prepared_by: z.object({ client_name: z.string(), at: z.string() }),
     created_at: z.string(),
     review_url: z
@@ -59,6 +62,33 @@ export const accessChangeOutput = z.object({
         .nullable()
         .describe('On a PENDING change: where the merchant applies or dismisses it. Else null.'),
 });
+
+/** What to do about a STALE change, by its code: relayed, never acted on alone. */
+export const STALE_ADVICE: Record<(typeof STALE_CODES)[number], string> = {
+    merged_elsewhere:
+        'An access it names was merged since: read `list_accesses` and prepare it again ' +
+        'against the access it was merged into, if the merchant still wants it.',
+    plan_gone: 'The plan already left the access: nothing is left to do.',
+    slug_given:
+        "The access wears the plan's slug, so the plan cannot leave it: offer to rename the " +
+        'access or to merge it instead.',
+    buyers_hold_slug:
+        "Buyers hold the access through the plan's slug, an alias there: the plan stays.",
+    slug_taken:
+        'The slug the plan would take back answers for another access or plan: the merchant ' +
+        'resolves it in the dashboard.',
+    other: 'Read `reason`, and tell the merchant before preparing anything again.',
+};
+
+/** The advice for a STALE change's code; an unknown or missing code points at `reason`. */
+export function staleAdvice(change: AccessChange): string | null {
+    if (change.status !== 'STALE') return null;
+    const code = change.staleCode as keyof typeof STALE_ADVICE | null;
+    return (
+        (code !== null && Object.hasOwn(STALE_ADVICE, code) ? STALE_ADVICE[code] : null) ??
+        STALE_ADVICE.other
+    );
+}
 
 const nested = (slugs: string[]) => slugs.slice(0, MAX_NESTED_ITEMS);
 
@@ -111,6 +141,8 @@ export function changeOut(change: AccessChange): z.input<typeof accessChangeOutp
         new_name: change.name,
         preview: previewOut(change.preview),
         reason: change.reason,
+        stale_code: change.staleCode,
+        stale_advice: staleAdvice(change),
         prepared_by: { client_name: change.preparedBy.clientName, at: change.preparedBy.at },
         created_at: change.createdAt,
         review_url: change.reviewUrl,
@@ -123,8 +155,8 @@ export const listAccessChanges = defineTool({
     description:
         'List the changes to the accesses this connection prepared that still wait for the ' +
         'merchant (PENDING, with what applying one moves) or that the accesses moved past ' +
-        '(STALE, with the reason), newest first. Use it to answer "did they apply my merge" ' +
-        'or before preparing a change again. Applied and dismissed ones leave the list: ' +
+        '(STALE, with `stale_advice`), newest first. Use it to answer "did they apply my ' +
+        'merge" or before preparing a change again. Applied and dismissed ones leave the list: ' +
         '`list_accesses` shows the accesses as they stand. Changes nothing. No tool applies ' +
         'or dismisses a change: the Owner or an Admin does, from its `review_url`.',
     inputSchema: z.strictObject({ project: projectInput('one') }),
@@ -156,7 +188,7 @@ export const listAccessChanges = defineTool({
                           all.map((change) => change.status),
                           ACCESS_CHANGE_STATUSES,
                       )}. Nothing moves until the Owner or an Admin applies one from its ` +
-                      '`review_url`; a STALE one no longer applies, see its `reason`.' +
+                      '`review_url`; a STALE one no longer applies, see its `stale_advice`.' +
                       (data.truncated ? ' Some were left out.' : '') +
                       ` ${DATA_NOTICE}`,
         };

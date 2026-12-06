@@ -66,7 +66,7 @@ const answerOutput = z.object({
         .nullable()
         .describe(
             'When access ends unless a charge renews it. Null while `access` is false, and ' +
-                'on a lifetime purchase, which never ends. On a pass, its end. Under a block ' +
+                'on a lifetime purchase, which never ends. On a pass, the end of the passes, stacked. Under a block ' +
                 '(`blocked_since`), access is never true past it.',
         ),
     next_charge_at: z.string().nullable(),
