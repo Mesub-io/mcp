@@ -139,6 +139,8 @@ export const WEBHOOK_EVENTS = [
     'purchase.paid',
     'purchase.canceled',
 ] as const;
+export const OFFER_STATUSES = ['ACTIVE', 'STOPPED', 'ARCHIVED'] as const;
+export const ACCESS_KINDS = ['LIFETIME', 'PASS'] as const;
 
 /** How long a text somebody else wrote may be before it is cut. */
 export const MAX_NAME_LENGTH = 200;
@@ -817,6 +819,52 @@ export const agentOverviewSchema = z.object({
     }),
 });
 export type AgentOverview = z.infer<typeof agentOverviewSchema>;
+
+/** A one-time offer (#763): what a project sells once, a lifetime access or a pass. */
+const offerSchema = z.object({
+    id,
+    access: z.object({ id, slug: plain, name: text(MAX_NAME_LENGTH) }),
+    name: text(MAX_NAME_LENGTH),
+    description: text(MAX_DESCRIPTION_LENGTH).nullable(),
+    status: code(),
+    // Null for an asset no longer on the list of tokens.
+    token: z.string().max(20).nullable(),
+    // CAIP-19: `<chain>/token:<mint>`, or `<chain>/slip44:501` for SOL.
+    assetId: plain,
+    decimals,
+    amount,
+    accessKind: code(),
+    // A pass's length; null on a lifetime.
+    accessDays: count.nullable(),
+    payoutAddress: plain,
+    stopsWithPlans: z.boolean(),
+    createdAt: date,
+});
+export type Offer = z.infer<typeof offerSchema>;
+
+/** `GET /agent/offers`. */
+export const agentOffersSchema = z.array(offerSchema);
+
+/** `GET /agent/accesses`: what a customer is given, by slug, and the plans and offers that give it. */
+export const agentAccessesSchema = z.array(
+    z.object({
+        id,
+        slug: plain,
+        name: text(MAX_NAME_LENGTH),
+        plans: z.array(
+            z.object({
+                id,
+                slug: plain.nullable(),
+                name: text(MAX_NAME_LENGTH).nullable(),
+                status: code(),
+            }),
+        ),
+        offers: z.array(z.object({ id, name: text(MAX_NAME_LENGTH), status: code() })),
+        slugFixed: z.boolean(),
+        createdAt: date,
+    }),
+);
+export type AgentAccess = z.infer<typeof agentAccessesSchema>[number];
 
 /** A webhook endpoint. Never its secret. */
 export const webhookEndpointSchema = z.object({

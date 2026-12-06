@@ -5,10 +5,12 @@ import { VERSION } from '../version.js';
 import { MesubApiError, REQUEST_ID, codeForStatus } from './errors.js';
 import { isLink } from './link.js';
 import {
+    agentAccessesSchema,
     agentAccessListSchema,
     agentAccessSchema,
     agentEventDaysSchema,
     agentEventLinesSchema,
+    agentOffersSchema,
     agentOverviewSchema,
     agentPlanDetailSchema,
     agentPlansSchema,
@@ -32,6 +34,7 @@ import {
     webhookSecretSchema,
     type AccessAnswer,
     type AccessList,
+    type AgentAccess,
     type AgentEventDays,
     type AgentEventLine,
     type AgentListedPlan,
@@ -44,6 +47,7 @@ import {
     type AgentUpcomingLine,
     type AgentWhoami,
     type ApiHealth,
+    type Offer,
     type PreparedPlan,
     type RenamedProject,
     type RetriedSubscription,
@@ -261,6 +265,16 @@ export class MesubClient {
     /** `GET /agent/plans`. */
     plans(scope: Scope = {}): Promise<AgentListedPlan[]> {
         return this.#agent('GET', '/agent/plans', scope, { schema: agentPlansSchema });
+    }
+
+    /** `GET /agent/offers`: the project's one-time offers, every status, newest first. */
+    offers(scope: Scope = {}): Promise<Offer[]> {
+        return this.#agent('GET', '/agent/offers', scope, { schema: agentOffersSchema });
+    }
+
+    /** `GET /agent/accesses`: the project's accesses, oldest first, with their plans and offers. */
+    accesses(scope: Scope = {}): Promise<AgentAccess[]> {
+        return this.#agent('GET', '/agent/accesses', scope, { schema: agentAccessesSchema });
     }
 
     /**
