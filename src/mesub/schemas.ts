@@ -137,7 +137,6 @@ export const WEBHOOK_EVENTS = [
     'subscription.paused',
     'subscription.unpaused',
     'purchase.paid',
-    'purchase.canceled',
 ] as const;
 export const OFFER_STATUSES = ['PREPARED', 'ACTIVE', 'STOPPED', 'ARCHIVED'] as const;
 /** What grants a customer access: a subscription, or a paid one-time purchase. */
