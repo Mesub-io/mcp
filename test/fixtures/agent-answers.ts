@@ -770,3 +770,60 @@ export function older<T>(answer: T): T {
             .map(([key, value]) => [key, older(value)]),
     ) as T;
 }
+
+export const OFFER_ID = 'coffer000000000000000001';
+export const ACCESS_ID = 'caccess00000000000000001';
+const access = { id: ACCESS_ID, slug: 'pro', name: `Pro ${POISON}` };
+/** What `GET /agent/offers` answers (#763): a lifetime in USDC, and an archived pass in SOL. */
+export const offers = [
+    {
+        id: OFFER_ID,
+        projectId: 'proj_1',
+        access,
+        name: `Pro lifetime ${POISON}`,
+        description: `Forever ${POISON}`,
+        status: 'ACTIVE',
+        token: 'USDC',
+        chain: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+        assetId: `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:${USDC}`,
+        decimals: 6,
+        amount: '200000000',
+        accessKind: 'LIFETIME',
+        accessDays: null,
+        payoutAddress: RECEIVER,
+        stopsWithPlans: true,
+        createdAt: T,
+        updatedAt: T,
+    },
+    {
+        id: 'coffer000000000000000002',
+        projectId: 'proj_1',
+        access,
+        name: `Pro 30 days ${POISON}`,
+        description: null,
+        status: 'ARCHIVED',
+        token: 'SOL',
+        chain: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+        assetId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/slip44:501',
+        decimals: 9,
+        amount: '1500000000',
+        accessKind: 'PASS',
+        accessDays: 30,
+        payoutAddress: RECEIVER,
+        stopsWithPlans: false,
+        createdAt: T,
+        updatedAt: T,
+    },
+];
+/** What `GET /agent/accesses` answers (#763): one access, granted by a plan and an offer. */
+export const accesses = [
+    {
+        ...access,
+        projectId: 'proj_1',
+        plans: [{ id: PLAN_ID, slug: 'pro', name: `Pro monthly ${POISON}`, status: 'ACTIVE' }],
+        offers: [{ id: OFFER_ID, name: `Pro lifetime ${POISON}`, status: 'ACTIVE' }],
+        slugFixed: true,
+        createdAt: T,
+        updatedAt: T,
+    },
+];

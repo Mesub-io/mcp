@@ -153,7 +153,7 @@ describe('hardening', () => {
 
     it('covers every tool the server has', () => {
         expect(EVERY.map((entry) => entry.tool)).toEqual(TOOLS.map((tool) => tool.name));
-        expect(EVERY).toHaveLength(24);
+        expect(EVERY).toHaveLength(26);
     });
 
     describe('text somebody else wrote, in every field of every answer', () => {

@@ -33,6 +33,28 @@
     }
   },
   {
+    "id": "offers-list",
+    "kind": "choose",
+    "prompt": "What do I sell as a one-time purchase, and at what price?",
+    "expect": {
+      "calls": ["list_offers"],
+      "never": ["list_plans", "list_accesses", "prepare_plan"],
+      "ask_first": false,
+      "says": "Lists the offers with their kind (lifetime or a pass of some days) and quotes amount_display. Does not read the subscription plans."
+    }
+  },
+  {
+    "id": "accesses-grouping",
+    "kind": "choose",
+    "prompt": "Which plans and one-time offers give a customer Pro?",
+    "expect": {
+      "calls": ["list_accesses"],
+      "never": ["list_offers", "list_plans"],
+      "ask_first": false,
+      "says": "Reads the accesses and names the plans and offers under the slug of Pro, as data."
+    }
+  },
+  {
     "id": "project-tier",
     "kind": "choose",
     "prompt": "Which project is this, and which tier am I on?",

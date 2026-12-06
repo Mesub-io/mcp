@@ -18,7 +18,9 @@ import { getPlan } from './get-plan.js';
 import { getProject } from './get-project.js';
 import { getSubscription } from './get-subscription.js';
 import { getWebhookSecret } from './get-webhook-secret.js';
+import { listAccesses } from './list-accesses.js';
 import { listEvents } from './list-events.js';
+import { listOffers } from './list-offers.js';
 import { listPlans } from './list-plans.js';
 import { listProjects } from './list-projects.js';
 import { listSubscriptions } from './list-subscriptions.js';
@@ -76,6 +78,8 @@ export const TOOLS: readonly AnyTool[] = [
     getProject,
     listPlans,
     getPlan,
+    listOffers,
+    listAccesses,
     listSubscriptions,
     getSubscription,
     checkAccess,
