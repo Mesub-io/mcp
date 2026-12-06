@@ -928,3 +928,52 @@ export const accesses = [
         updatedAt: T,
     },
 ];
+export const ACCESS_CHANGE_ID = 'cchange00000000000000001';
+export const OTHER_ACCESS_ID = 'caccess00000000000000002';
+/** Where the dashboard opens a prepared access change for review. */
+export const CHANGE_REVIEW_URL = `${SITE}/dashboard#accesses/changes/${ACCESS_CHANGE_ID}`;
+/** What `POST /agent/access-changes` answers (#798): "premium" merged into "pro", PENDING. */
+export const preparedAccessChange = {
+    id: ACCESS_CHANGE_ID,
+    projectId: 'proj_1',
+    kind: 'merge',
+    status: 'PENDING',
+    access,
+    from: { id: OTHER_ACCESS_ID, slug: 'premium', name: `Premium ${POISON}` },
+    plan: null,
+    name: null,
+    preview: {
+        aliases: ['premium', 'gold'],
+        from: { subscribers: 3, buyers: 1, gains: ['pro'] },
+        into: { subscribers: 12, buyers: 4, gains: ['premium', 'gold'] },
+    },
+    reason: null,
+    preparedBy: { clientName: `Helper ${POISON}`, at: T },
+    createdAt: T,
+    closedAt: null,
+    reviewUrl: CHANGE_REVIEW_URL,
+    nextStep:
+        'Nothing has changed yet: the change waits in the dashboard. The Owner or an Admin opens ' +
+        'this link, reviews who keeps and loses what, and applies or dismisses it.',
+    project: PROJECT_ECHO,
+};
+/** What `GET /agent/access-changes` answers: the merge PENDING, and a take-out gone STALE. */
+export const accessChanges = [
+    (({ nextStep: _nextStep, project: _project, ...change }) => change)(preparedAccessChange),
+    {
+        id: 'cchange00000000000000002',
+        projectId: 'proj_1',
+        kind: 'take_out',
+        status: 'STALE',
+        access,
+        from: null,
+        plan: { id: PLAN_ID, slug: 'pro', name: `Pro monthly ${POISON}` },
+        name: null,
+        preview: null,
+        reason: `The access wears this plan's slug ${POISON}`,
+        preparedBy: { clientName: `Helper ${POISON}`, at: T },
+        createdAt: T,
+        closedAt: T,
+        reviewUrl: null,
+    },
+];

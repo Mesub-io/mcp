@@ -43,9 +43,9 @@ describe('the README', () => {
             expect(table.split(`| \`${tool.name}\``).length - 1, tool.name).toBe(1);
         }
         expect(readme).toContain(`${TOOLS.length} tools`);
-        expect(table).toMatch(/\*\*Read\*\* \(18\)/);
+        expect(table).toMatch(/\*\*Read\*\* \(19\)/);
         expect(table).toMatch(/\*\*Act\*\* \(8\)/);
-        expect(table).toMatch(/\*\*Prepare\*\* \(2\)/);
+        expect(table).toMatch(/\*\*Prepare\*\* \(3\)/);
     });
 
     it('names one live address, no key and nothing Mesub removed', () => {

@@ -231,11 +231,11 @@ describe('the offers and accesses', () => {
             expect(data.accesses[0].plans[0]).toMatchObject({ fixed: null, fixed_reason: null });
         });
 
-        it('tells the agent that no tool changes an access, and where the merchant does', async () => {
+        it('sends the agent to prepare_access_change, and the rest to the dashboard', async () => {
             const { tools } = await client.listTools();
             const description = tools.find((tool) => tool.name === 'list_accesses')?.description;
 
-            expect(description).toMatch(/No tool changes an access/);
+            expect(description).toMatch(/ask the merchant then use `prepare_access_change`/);
             expect(description).toMatch(/Accesses in the dashboard/);
             expect(description).toMatch(/Nobody sets a slug/);
         });

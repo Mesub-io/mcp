@@ -173,6 +173,36 @@ function offerAdvice(refusal: Refused): string | undefined {
     return undefined;
 }
 
+/** What the agent can do about an access change that was not prepared. */
+function accessChangeAdvice({ code, status }: Refused): string | undefined {
+    if (code === 'access_not_found') {
+        return (
+            'Nothing was prepared. Take the ids from `list_accesses`: an access merged ' +
+            'already is not there any more. Never make an id up.'
+        );
+    }
+    if (code === 'plan_not_found') {
+        return (
+            'Nothing was prepared. The access holds no plan of that id: take it from the ' +
+            "access's plans in `list_accesses`."
+        );
+    }
+    if (code === 'plan_bound_to_access') {
+        return (
+            'Nothing was prepared. That plan cannot leave the access: the access wears its ' +
+            'slug, or buyers hold the access under it. Tell the merchant; a merge or a rename ' +
+            'may do what they want instead.'
+        );
+    }
+    if (code === 'access_merge_self') {
+        return 'Nothing was prepared. An access cannot merge into itself: ask which two to merge.';
+    }
+    if (status === 403) {
+        return 'Nothing was prepared. Relay that message to the merchant as it is.';
+    }
+    return undefined;
+}
+
 /** What a refused retry by hand leaves to do: nothing here, as long as the cause lasts. */
 function retryAdvice({ code }: Refused): string | undefined {
     if (code === 'retry_cannot_succeed') {
@@ -218,6 +248,10 @@ const PROJECT_ADVICE: Record<string, string> = {
 const PREPARED_ALREADY =
     ' Read `list_plans` before preparing it again: a plan of that name waiting in To sign (PENDING) means ' +
     'this call went through.';
+/** The same for an access change. */
+const CHANGE_PREPARED_ALREADY =
+    ' Read `list_access_changes` before preparing it again: the same change PENDING means this ' +
+    'call went through.';
 /** The same for an offer. */
 const OFFER_PREPARED_ALREADY =
     ' Read `list_offers` before preparing it again: an offer of that name PREPARED means this ' +
@@ -237,7 +271,9 @@ export function adviceFor(refusal: Refused, tool?: string): string {
             ? PREPARED_ALREADY
             : tool === 'prepare_offer'
               ? OFFER_PREPARED_ALREADY
-              : '';
+              : tool === 'prepare_access_change'
+                ? CHANGE_PREPARED_ALREADY
+                : '';
 
     if (status === 429) {
         const wait = `wait ${seconds ?? 'a minute'}, then call again.`;
@@ -252,7 +288,8 @@ export function adviceFor(refusal: Refused, tool?: string): string {
     if (
         code === 'result_too_large' ||
         code === 'prepared_plan_mismatch' ||
-        code === 'prepared_offer_mismatch'
+        code === 'prepared_offer_mismatch' ||
+        code === 'prepared_access_change_mismatch'
     )
         return '';
     if (code === 'response_too_large') {
@@ -277,7 +314,9 @@ export function adviceFor(refusal: Refused, tool?: string): string {
             ? prepareAdvice(refusal)
             : tool === 'prepare_offer'
               ? offerAdvice(refusal)
-              : undefined;
+              : tool === 'prepare_access_change'
+                ? accessChangeAdvice(refusal)
+                : undefined;
     if (prepare !== undefined) return prepare;
     const retry = tool === 'retry_charge' ? retryAdvice(refusal) : undefined;
     if (retry !== undefined) return retry;

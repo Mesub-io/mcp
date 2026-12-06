@@ -143,6 +143,9 @@ export const OFFER_STATUSES = ['PREPARED', 'ACTIVE', 'STOPPED', 'ARCHIVED'] as c
 /** What grants a customer access: a subscription, or a paid one-time purchase. */
 export const ACCESS_SOURCES = ['subscription', 'purchase'] as const;
 export const ACCESS_KINDS = ['LIFETIME', 'PASS'] as const;
+/** What an agent may prepare of the accesses (#798), as the API spells it. */
+export const ACCESS_CHANGE_KINDS = ['merge', 'take_out', 'rename'] as const;
+export const ACCESS_CHANGE_STATUSES = ['PENDING', 'APPLIED', 'DISMISSED', 'STALE'] as const;
 
 /** How long a text somebody else wrote may be before it is cut. */
 export const MAX_NAME_LENGTH = 200;
@@ -953,6 +956,57 @@ export const agentAccessesSchema = z.array(
     }),
 );
 export type AgentAccess = z.infer<typeof agentAccessesSchema>[number];
+
+/** An access as a change names it. */
+const changeAccess = z.object({ id, slug: plain, name: text(MAX_NAME_LENGTH) });
+/** Who holds one side of a merge now, and the slugs they gain. */
+const mergeSide = z.object({ subscribers: count, buyers: count, gains: z.array(plain) });
+/**
+ * What applying a change moves, as of the read: one shape per kind. One that
+ * is none of them, from an API newer than this server, reads as no preview.
+ */
+const changePreview = z
+    .union([
+        z.object({ aliases: z.array(plain), from: mergeSide, into: mergeSide }),
+        z.object({ subscribers: count, keeps: z.array(plain), loses: z.array(plain) }),
+        z.object({ from: text(MAX_NAME_LENGTH), to: text(MAX_NAME_LENGTH) }),
+        z.unknown().transform(() => null),
+    ])
+    .nullish()
+    .transform((value) => value ?? null);
+export type AccessChangePreview = z.infer<typeof changePreview>;
+
+/** A change to the accesses an agent prepared (#798): the merchant applies or dismisses it. */
+const accessChangeSchema = z.object({
+    id,
+    kind: code(),
+    status: code(),
+    access: changeAccess,
+    from: changeAccess.nullable(),
+    plan: z
+        .object({ id, slug: plain.nullable(), name: text(MAX_NAME_LENGTH).nullable() })
+        .nullable(),
+    name: text(MAX_NAME_LENGTH).nullable(),
+    preview: changePreview,
+    reason: text(MAX_REASON_LENGTH).nullable(),
+    preparedBy: z.object({ clientName: text(MAX_NAME_LENGTH), at: date }),
+    createdAt: date,
+    closedAt: date.nullable(),
+    // Where a PENDING change is reviewed and applied; null on any other.
+    reviewUrl: link.nullable(),
+});
+export type AccessChange = z.infer<typeof accessChangeSchema>;
+
+/** `GET /agent/access-changes`: this connection's PENDING and STALE changes, newest first. */
+export const agentAccessChangesSchema = z.array(accessChangeSchema);
+
+/** `POST /agent/access-changes`: the change just prepared, where it is applied, and the project. */
+export const preparedAccessChangeSchema = accessChangeSchema.extend({
+    reviewUrl: link,
+    nextStep: text(MAX_REASON_LENGTH),
+    project: projectEcho,
+});
+export type PreparedAccessChange = z.infer<typeof preparedAccessChangeSchema>;
 
 /** A webhook endpoint. Never its secret. */
 export const webhookEndpointSchema = z.object({

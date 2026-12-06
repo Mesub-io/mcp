@@ -18,6 +18,7 @@ import { getPlan } from './get-plan.js';
 import { getProject } from './get-project.js';
 import { getSubscription } from './get-subscription.js';
 import { getWebhookSecret } from './get-webhook-secret.js';
+import { listAccessChanges } from './list-access-changes.js';
 import { listAccesses } from './list-accesses.js';
 import { listEvents } from './list-events.js';
 import { listOffers } from './list-offers.js';
@@ -30,6 +31,7 @@ import { listWebhookDeliveries } from './list-webhook-deliveries.js';
 import { HARD_RESULT_LENGTH } from './limits.js';
 import { listWebhooks } from './list-webhooks.js';
 import { ping } from './ping.js';
+import { prepareAccessChange } from './prepare-access-change.js';
 import { prepareOffer } from './prepare-offer.js';
 import { preparePlan } from './prepare-plan.js';
 import { regenerateWebhookSecret } from './regenerate-webhook-secret.js';
@@ -82,6 +84,7 @@ export const TOOLS: readonly AnyTool[] = [
     getPlan,
     listOffers,
     listAccesses,
+    listAccessChanges,
     listSales,
     listSubscriptions,
     getSubscription,
@@ -101,9 +104,10 @@ export const TOOLS: readonly AnyTool[] = [
     getWebhookSecret,
     regenerateWebhookSecret,
     sendTestWebhook,
-    // What is prepared for the merchant to sign or activate.
+    // What is prepared for the merchant to sign, activate or apply.
     preparePlan,
     prepareOffer,
+    prepareAccessChange,
 ];
 
 /** How the README and the docs sort the tools. */
