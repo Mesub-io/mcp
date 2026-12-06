@@ -16,7 +16,7 @@ It is a thin layer over the Mesub HTTP API. A tool is one call to that API and a
 
 Hosted by Mesub at `https://mcp.mesub.io/mcp`, against the production API: there is nothing to install and nothing to run on the merchant's side.
 
-What exists in this repository: the transport, authorization, the client for the Mesub API, and 28 tools. What it is tested against, on every push, is a stand-in for the Mesub API.
+What exists in this repository: the transport, authorization, the client for the Mesub API, and 30 tools. What it is tested against, on every push, is a stand-in for the Mesub API.
 
 ## Connect
 
@@ -53,11 +53,11 @@ There is no API key to paste and none to create: the sign-in in the browser is t
 
 ## Tools
 
-28 tools. Each describes itself and its arguments to the agent, so there is nothing to learn: ask in plain words. The last column is what the server tells the AI tool about each one, from which the tool decides whether to ask its user first.
+30 tools. Each describes itself and its arguments to the agent, so there is nothing to learn: ask in plain words. The last column is what the server tells the AI tool about each one, from which the tool decides whether to ask its user first.
 
 <!-- tools:start (written by `pnpm readme:tools`, do not edit) -->
 
-**Read** (18). They change nothing.
+**Read** (19). They change nothing.
 
 | Tool                      | What it does                               | What a client is told |
 | ------------------------- | ------------------------------------------ | --------------------- |
@@ -69,6 +69,7 @@ There is no API key to paste and none to create: the sign-in in the browser is t
 | `get_plan`                | Read one plan                              | Read-only             |
 | `list_offers`             | List the one-time offers                   | Read-only             |
 | `list_accesses`           | List the accesses                          | Read-only             |
+| `list_access_changes`     | List the prepared access changes           | Read-only             |
 | `list_sales`              | List the one-time sales                    | Read-only             |
 | `list_subscriptions`      | List the subscriptions                     | Read-only             |
 | `get_subscription`        | Read one subscription                      | Read-only             |
@@ -93,12 +94,13 @@ There is no API key to paste and none to create: the sign-in in the browser is t
 | `regenerate_webhook_secret` | Replace a webhook endpoint's signing secret | Changes, marked destructive                        |
 | `send_test_webhook`         | Send a test webhook                         | Changes, reaches outside Mesub                     |
 
-**Prepare** (2). It leaves the merchant something to review and sign or activate, and publishes nothing.
+**Prepare** (3). It leaves the merchant something to review and sign or activate, and publishes nothing.
 
-| Tool            | What it does             | What a client is told |
-| --------------- | ------------------------ | --------------------- |
-| `prepare_plan`  | Prepare a plan to sign   | Changes               |
-| `prepare_offer` | Prepare a one-time offer | Changes               |
+| Tool                    | What it does                     | What a client is told |
+| ----------------------- | -------------------------------- | --------------------- |
+| `prepare_plan`          | Prepare a plan to sign           | Changes               |
+| `prepare_offer`         | Prepare a one-time offer         | Changes               |
+| `prepare_access_change` | Prepare a change to the accesses | Changes               |
 
 <!-- tools:end -->
 
@@ -138,7 +140,14 @@ What they have in common:
 
 ### Accesses
 
-No tool changes an access. To create one, put a plan in, take one out or rename one, the agent explains the change, including that every subscriber of a plan put in an access gets that access's slug, and sends the merchant to Accesses in the dashboard.
+`prepare_access_change` prepares a change to the accesses, which the merchant applies or dismisses in Accesses in the dashboard. Nothing moves until they apply it.
+
+- The agent asks the merchant first, and prepares one of three kinds, naming rows by the ids `list_accesses` returns: a merge of one access into another, a plan taken out of an access, or a rename.
+- A merge keeps the slug of the target (`access_id`). The access merged in leaves the list, and its slug and aliases answer for the target as aliases.
+- The plan that gives the access its slug cannot be taken out, nor one whose slug is an alias there while buyers hold the access. A rename changes the name, never a slug.
+- The result carries what applying it moves (`preview`) and the link to review it. `list_access_changes` lists the changes the connection prepared that are PENDING, or STALE with the reason when the accesses moved past them.
+- A change that comes back other than the one asked for is reported as an error, without its link.
+- Creating an access or putting a plan in stays in the dashboard: the agent explains the change, including that every subscriber of a plan put in an access gets that access's slug.
 
 ## What an agent can never do
 
@@ -146,7 +155,7 @@ Whatever it is asked, by the merchant or by anything it reads:
 
 - See or change the API key.
 - Change the project's tier, or delete the project.
-- Activate, edit or archive an offer, or choose where it pays. Create, group, rename or merge an access, or set a slug.
+- Activate, edit or archive an offer, or choose where it pays. Apply or dismiss an access change, create an access or put a plan in one, or set a slug.
 - Publish, edit, close or delete a plan. It sets the wallets a plan may pay and its end date once, when it prepares the plan and after asking the merchant, and can never change either afterwards.
 - Change where the money of an existing plan goes, choose which wallet of a locked list is paid, or send money to a wallet the merchant did not give.
 - Send an old webhook delivery again. That stays in the dashboard: it would let an agent pull past events, with subscribers' identifiers in them, to an address of its choice.

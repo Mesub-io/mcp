@@ -237,7 +237,7 @@ describe('the project a tool works on', () => {
         const changes = PROJECT_CASES.filter(
             (entry) => ECHOED.includes(entry.tool) || entry.tool === 'delete_webhook',
         );
-        expect(changes).toHaveLength(10);
+        expect(changes).toHaveLength(11);
         for (const entry of changes) {
             api.answer(entry.status, entry.answer);
             const result = await call(org, entry.tool, entry.args);

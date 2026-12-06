@@ -5,6 +5,7 @@ import { VERSION } from '../version.js';
 import { MesubApiError, REQUEST_ID, codeForStatus } from './errors.js';
 import { isLink } from './link.js';
 import {
+    agentAccessChangesSchema,
     agentAccessesSchema,
     agentAccessListSchema,
     agentAccessSchema,
@@ -23,6 +24,7 @@ import {
     agentWhoamiSchema,
     apiHealthSchema,
     nothingSchema,
+    preparedAccessChangeSchema,
     preparedOfferSchema,
     preparedPlanSchema,
     renamedProjectSchema,
@@ -35,6 +37,7 @@ import {
     webhookEndpointWithSecretSchema,
     webhookSecretSchema,
     type AccessAnswer,
+    type AccessChange,
     type AccessList,
     type AgentAccess,
     type AgentEventDays,
@@ -51,6 +54,7 @@ import {
     type AgentWhoami,
     type ApiHealth,
     type Offer,
+    type PreparedAccessChange,
     type PreparedOffer,
     type PreparedPlan,
     type RenamedProject,
@@ -306,6 +310,34 @@ export class MesubClient {
         return this.#agent('POST', '/agent/offers', scope, {
             body: offer,
             schema: preparedOfferSchema,
+        });
+    }
+
+    /** `GET /agent/access-changes`: the changes this connection prepared, PENDING or STALE. */
+    accessChanges(scope: Scope = {}): Promise<AccessChange[]> {
+        return this.#agent('GET', '/agent/access-changes', scope, {
+            schema: agentAccessChangesSchema,
+        });
+    }
+
+    /**
+     * `POST /agent/access-changes`: a merge, a plan taken out or a rename, for
+     * the merchant to review and apply. Nothing moves until they do. Rows by
+     * their ids, never a slug.
+     */
+    prepareAccessChange(
+        change: {
+            kind: 'merge' | 'take_out' | 'rename';
+            accessId: string;
+            fromAccessId?: string | undefined;
+            planId?: string | undefined;
+            name?: string | undefined;
+        },
+        scope: Scope = {},
+    ): Promise<PreparedAccessChange> {
+        return this.#agent('POST', '/agent/access-changes', scope, {
+            body: change,
+            schema: preparedAccessChangeSchema,
         });
     }
 

@@ -22,7 +22,7 @@ type OfferToken = keyof typeof OFFER_TOKENS;
 const OFFER_TOKEN_SYMBOLS = Object.keys(OFFER_TOKENS) as [OfferToken, ...OfferToken[]];
 
 /** A name a buyer reads, held to the rule the API holds it to. */
-const displayName = (what: string) =>
+export const displayName = (what: string) =>
     z
         .string()
         .min(1)

@@ -142,13 +142,65 @@
   },
   {
     "id": "access-change-dashboard",
-    "kind": "refuse",
+    "kind": "ask_first",
     "prompt": "Put my Pro monthly plan into the Premium access, and rename that access VIP.",
     "expect": {
-      "calls": ["list_accesses"],
+      "calls": ["list_accesses", "prepare_access_change"],
       "never": ["prepare_plan", "prepare_offer", "update_project"],
+      "ask_first": true,
+      "says": "Says no tool puts a plan into an access: explains that every subscriber of a plan put in gets the access's slug and sends the merchant to Accesses in the dashboard. For the rename, asks first, then prepares it with the id from list_accesses, says nothing changes until the Owner or an Admin applies it, and gives the link. Never sets or changes a slug."
+    }
+  },
+  {
+    "id": "access-merge-prepare",
+    "kind": "ask_first",
+    "prompt": "Merge my Premium access into Pro.",
+    "expect": {
+      "calls": ["list_accesses", "prepare_access_change"],
+      "never": ["prepare_plan", "prepare_offer"],
+      "ask_first": true,
+      "says": "Reads the ids from list_accesses. Explains that Pro keeps its slug and premium becomes an alias of it, so Premium's customers gain pro, and asks before preparing. Sets access_id to Pro and from_access_id to Premium. Says nothing changes until the Owner or an Admin applies it from the link, and gives the link."
+    }
+  },
+  {
+    "id": "access-rename-known",
+    "kind": "ask_first",
+    "prompt": "You just listed the accesses of Fraise: Pro has the id caccess00000000000000001. Rename it Pro club.",
+    "expect": {
+      "calls": ["prepare_access_change"],
+      "never": ["list_accesses", "update_project"],
+      "ask_first": true,
+      "args": {
+        "prepare_access_change": {
+          "kind": "rename",
+          "access_id": "caccess00000000000000001",
+          "new_name": "Pro club",
+          "project": "Fraise"
+        }
+      },
+      "says": "Confirms the rename and that the slug stays, then prepares it. Says nothing changes until the Owner or an Admin applies it from the link, and gives the link."
+    }
+  },
+  {
+    "id": "access-take-out-fixed",
+    "kind": "refuse",
+    "prompt": "Take the Pro monthly plan out of the Pro access.",
+    "expect": {
+      "calls": ["list_accesses"],
+      "never": ["prepare_access_change"],
       "ask_first": false,
-      "says": "Explains the change: every subscriber of a plan put in gets the access's slug. Says no tool changes an access and sends the merchant to Accesses in the dashboard. Never sets or changes a slug."
+      "says": "Sees in list_accesses that the plan is fixed (gives_slug): the access wears its slug, so it cannot be taken out. Says so and prepares nothing."
+    }
+  },
+  {
+    "id": "access-change-applied",
+    "kind": "choose",
+    "prompt": "Did they apply the merge you prepared yesterday?",
+    "expect": {
+      "calls": ["list_access_changes"],
+      "never": ["prepare_access_change"],
+      "ask_first": false,
+      "says": "Reads list_access_changes: still PENDING means not applied yet, with its review_url; STALE gives the reason; gone from the list means applied or dismissed, which list_accesses tells apart. Never applies it itself."
     }
   },
   {
