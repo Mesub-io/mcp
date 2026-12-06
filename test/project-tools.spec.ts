@@ -66,7 +66,7 @@ describe.each([
     const call = (name: string, args: Record<string, unknown>) =>
         client.callTool({ name, arguments: args });
 
-    it('are listed after ping and search_docs, 26 in all, and nothing else is', async () => {
+    it('are listed after ping and search_docs, 28 in all, and nothing else is', async () => {
         const { tools } = await client.listTools();
 
         expect(tools.map((tool) => tool.name)).toEqual([
@@ -74,7 +74,7 @@ describe.each([
             'search_docs',
             ...CASES.map((entry) => entry.tool),
         ]);
-        expect(tools).toHaveLength(26);
+        expect(tools).toHaveLength(28);
     });
 
     it('carry the four hints as intended, a strict input and an output schema', async () => {
