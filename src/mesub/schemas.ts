@@ -145,6 +145,15 @@ export const ACCESS_KINDS = ['LIFETIME', 'PASS'] as const;
 /** What an agent may prepare of the accesses (#798), as the API spells it. */
 export const ACCESS_CHANGE_KINDS = ['merge', 'take_out', 'rename'] as const;
 export const ACCESS_CHANGE_STATUSES = ['PENDING', 'APPLIED', 'DISMISSED', 'STALE'] as const;
+/** Why a change went STALE (Mesub-io/backend#811). An API may add one. */
+export const STALE_CODES = [
+    'merged_elsewhere',
+    'plan_gone',
+    'slug_given',
+    'buyers_hold_slug',
+    'slug_taken',
+    'other',
+] as const;
 
 /** How long a text somebody else wrote may be before it is cut. */
 export const MAX_NAME_LENGTH = 200;
@@ -988,6 +997,8 @@ const accessChangeSchema = z.object({
     name: text(MAX_NAME_LENGTH).nullable(),
     preview: changePreview,
     reason: text(MAX_REASON_LENGTH).nullable(),
+    // Why it went STALE, as a code (`STALE_CODES`). Null otherwise, and from an older API.
+    staleCode: code().nullish().default(null),
     preparedBy: z.object({ clientName: text(MAX_NAME_LENGTH), at: date }),
     createdAt: date,
     closedAt: date.nullable(),

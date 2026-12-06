@@ -2,6 +2,7 @@ import type { Client } from '@modelcontextprotocol/client';
 
 import { INSTRUCTIONS } from '../src/server.js';
 import { DATA_NOTICE } from '../src/text.js';
+import { STALE_ADVICE } from '../src/tools/list-access-changes.js';
 import { ERROR_META_KEY } from '../src/tools/result.js';
 import * as answers from './fixtures/agent-answers.js';
 import {
@@ -296,11 +297,47 @@ describe('access changes', () => {
                 review_url: null,
             });
             expect(data.changes[1].reason).toContain('wears this plan');
+            expect(data.changes[1]).toMatchObject({
+                stale_code: 'slug_given',
+                stale_advice: STALE_ADVICE.slug_given,
+            });
+            expect(data.changes[0]).toMatchObject({ stale_code: null, stale_advice: null });
             expect(sentence(result)).toBe(
                 '2 access changes prepared by this connection: 1 PENDING, 1 STALE. Nothing moves ' +
                     'until the Owner or an Admin applies one from its `review_url`; a STALE one no ' +
-                    `longer applies, see its \`reason\`. ${DATA_NOTICE}`,
+                    `longer applies, see its \`stale_advice\`. ${DATA_NOTICE}`,
             );
+        });
+
+        it.each(Object.keys(STALE_ADVICE))(
+            'advises on a change gone stale with %s',
+            async (code) => {
+                api.answer(200, [{ ...answers.accessChanges[1], staleCode: code }]);
+                const data = (await call('list_access_changes', {})).structuredContent as Data;
+
+                expect(data.changes[0].stale_code).toBe(code);
+                expect(data.changes[0].stale_advice).toBe(
+                    STALE_ADVICE[code as keyof typeof STALE_ADVICE],
+                );
+            },
+        );
+
+        it('points at the reason for a stale code it does not know, or none from an older API', async () => {
+            const { staleCode: _code, ...older } = answers.accessChanges[1] as Record<
+                string,
+                unknown
+            >;
+            api.answer(200, [{ ...answers.accessChanges[1], staleCode: 'newer_code' }, older]);
+            const data = (await call('list_access_changes', {})).structuredContent as Data;
+
+            expect(data.changes[0]).toMatchObject({
+                stale_code: 'newer_code',
+                stale_advice: STALE_ADVICE.other,
+            });
+            expect(data.changes[1]).toMatchObject({
+                stale_code: null,
+                stale_advice: STALE_ADVICE.other,
+            });
         });
 
         it('says when there is none', async () => {
