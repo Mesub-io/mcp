@@ -33,8 +33,8 @@ export const listSales = defineTool({
     description:
         'List the paid one-time purchases of the project, newest first, a page at a time: ' +
         "which offer, which customer (the merchant's own id, never an email), the wallet " +
-        'that paid, what was paid and refunded, and the transaction. Open, expired and ' +
-        'canceled checkouts are no sale. Filter by offer or by customer. For totals per ' +
+        'that paid, what was paid and refunded, and the transaction. Open and expired ' +
+        'checkouts are no sale. Filter by offer or by customer. For totals per ' +
         'token and in dollars use `get_overview`; for the offers `list_offers`. Quote the ' +
         '`_display` amounts. Changes nothing.',
     inputSchema: z.strictObject({
