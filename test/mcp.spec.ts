@@ -79,7 +79,7 @@ describe.each([
         const { tools } = await client.listTools();
 
         expect(tools.map((tool) => tool.name)).toEqual(TOOLS.map((tool) => tool.name));
-        expect(tools).toHaveLength(26);
+        expect(tools).toHaveLength(28);
         expect(tools[0]).toMatchObject({
             name: 'ping',
             title: 'Check the Mesub API',
@@ -98,14 +98,15 @@ describe.each([
         expect(tools[0]?.description?.length).toBeGreaterThan(40);
     });
 
-    it('the tool list grows by at most 13000 characters', async () => {
+    it('the tool list grows by at most 26000 characters', async () => {
         const { tools } = await client.listTools();
 
         // JSON.stringify of the `tools` of tools/list as v0.1.2 served it: every client
         // sends the whole list to its model on every turn, so it grows on purpose only.
         const V0_1_2 = 145_946;
-        // 8000 up to v0.2.6, and 5000 more for one-time offers: list_offers, list_accesses.
-        expect(JSON.stringify(tools).length).toBeLessThanOrEqual(V0_1_2 + 13000);
+        // 8000 up to v0.2.6, 5000 more for list_offers and list_accesses, and 13000 more
+        // for prepare_offer, list_sales and the one-time sales in the other reads.
+        expect(JSON.stringify(tools).length).toBeLessThanOrEqual(V0_1_2 + 26000);
     });
 
     it('calls ping through to the public /health of the Mesub API, with no credential', async () => {

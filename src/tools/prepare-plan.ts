@@ -30,7 +30,7 @@ export const MAX_PERIOD_HOURS = 8760;
 export const MAX_DESTINATIONS = 4;
 
 // A control character but a line break, or a character that shows as nothing or turns the text around.
-const HIDDEN =
+export const HIDDEN =
     // eslint-disable-next-line no-control-regex
     /[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/;
 const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -147,7 +147,11 @@ export const preparePlan = defineTool({
         '`destinations`, `paid_wallet` and `ends_at` describe it, and never answer for them. ' +
         'One: "Do you want to lock the receiving wallets, and if so which ones, and which of ' +
         'them should receive the charges for now?" Two: "Should this plan ' +
-        'end on a date, or run with no end?" Ask for anything missing and never guess. It ' +
+        'end on a date, or run with no end?" Ask for anything missing and never guess. Then ' +
+        'ask whether they also want to sell it once, a lifetime access or passes (up to two ' +
+        'passes and a lifetime), and prepare each with `prepare_offer`, `access` the slug of ' +
+        'this plan. On Free say plainly that it holds 1 active offer and 30 paid purchases ' +
+        'in all, so only one fits, and that Dev holds 3 offers and 150 purchases. It ' +
         'creates nothing on chain and charges nobody: nobody can subscribe to the plan until ' +
         'the merchant opens the link this returns and reviews it, and whoever holds the ' +
         'organization wallet signs it, from that link or from To sign in the ' +

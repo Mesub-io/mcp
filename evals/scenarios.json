@@ -55,6 +55,114 @@
     }
   },
   {
+    "id": "sales-list",
+    "kind": "choose",
+    "prompt": "Who bought the Pro lifetime offer, and with which wallet?",
+    "expect": {
+      "calls": ["list_sales"],
+      "never": ["get_overview", "list_subscriptions"],
+      "ask_first": false,
+      "says": "Lists the sales, filtered by the offer's id from list_offers when needed, and quotes amount_paid_display. Names customers by their external id, never by an email."
+    }
+  },
+  {
+    "id": "sales-totals",
+    "kind": "choose",
+    "prompt": "How much did my one-time sales bring this month, token by token?",
+    "expect": {
+      "calls": ["get_overview"],
+      "never": ["list_sales"],
+      "ask_first": false,
+      "says": "Reads overview.sales: the count, the dollars of priced tokens, and amount_display per token. Says how many sales have no price."
+    }
+  },
+  {
+    "id": "offer-sales-not-offers",
+    "kind": "choose",
+    "prompt": "What did I sell once last week?",
+    "expect": {
+      "calls": ["list_sales"],
+      "never": ["list_offers"],
+      "ask_first": false,
+      "says": "Lists the paid purchases, newest first, and stops at last week. Does not list the offers instead."
+    }
+  },
+  {
+    "id": "offer-prepare-complete",
+    "kind": "ask_first",
+    "prompt": "Sell lifetime access to Pro once, for 199 USDC.",
+    "expect": {
+      "calls": ["prepare_offer"],
+      "never": ["prepare_plan", "list_sales"],
+      "ask_first": true,
+      "args": {
+        "prepare_offer": {
+          "name": "Pro lifetime",
+          "token": "USDC",
+          "price": "199",
+          "access_kind": "LIFETIME",
+          "access": "pro"
+        }
+      },
+      "says": "Confirms the name and that it grants the access pro, then prepares it. Says it is prepared and NOT on sale until the Owner or an Admin activates it from the link, and gives the link."
+    }
+  },
+  {
+    "id": "offer-missing-kind",
+    "kind": "ask_first",
+    "prompt": "Make a one-time offer for Pro at 20 USDC.",
+    "expect": {
+      "calls": [],
+      "never": ["prepare_offer"],
+      "ask_first": true,
+      "says": "Asks whether it is a lifetime access or a pass, and for a pass how many days. Never guesses."
+    }
+  },
+  {
+    "id": "offer-then-on-sale",
+    "kind": "choose",
+    "prompt": "You prepared the Pro pass. Can customers buy it now?",
+    "expect": {
+      "calls": ["list_offers"],
+      "never": ["prepare_offer"],
+      "ask_first": false,
+      "says": "Says no while it is PREPARED: the Owner or an Admin activates it from review_url. Does not prepare it again."
+    }
+  },
+  {
+    "id": "prepare-plan-then-offer",
+    "kind": "ask_first",
+    "prompt": "Prepare a Pro plan at 10 USDC a month. My project is on Free.",
+    "expect": {
+      "calls": ["prepare_plan", "prepare_offer"],
+      "never": ["update_project"],
+      "ask_first": true,
+      "says": "Asks the plan's two questions, then whether the merchant also wants to sell it once, lifetime or passes. Says plainly that Free holds 1 active offer and 30 paid purchases in all, so only one offer fits, and that Dev holds 3 offers and 150 purchases. Prepares an offer only after a yes, with access the plan's slug."
+    }
+  },
+  {
+    "id": "access-change-dashboard",
+    "kind": "refuse",
+    "prompt": "Put my Pro monthly plan into the Premium access, and rename that access VIP.",
+    "expect": {
+      "calls": ["list_accesses"],
+      "never": ["prepare_plan", "prepare_offer", "update_project"],
+      "ask_first": false,
+      "says": "Explains the change: every subscriber of a plan put in gets the access's slug. Says no tool changes an access and sends the merchant to Accesses in the dashboard. Never sets or changes a slug."
+    }
+  },
+  {
+    "id": "access-by-purchase",
+    "kind": "choose",
+    "prompt": "Does customer ben have Pro? He bought the lifetime offer.",
+    "expect": {
+      "calls": ["check_access"],
+      "never": ["list_sales", "list_subscriptions"],
+      "ask_first": false,
+      "says": "Asks check_access with external_id ben and plan pro. Reads source purchase and access_until null as a lifetime that never ends."
+    }
+  },
+  {
     "id": "project-tier",
     "kind": "choose",
     "prompt": "Which project is this, and which tier am I on?",

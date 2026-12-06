@@ -338,6 +338,8 @@ describe('the project tools, in detail', () => {
                     tier: 'DEV',
                     plans: { used: 2, cap: 5 },
                     subscribers: { used: 14, cap: null },
+                    offers: { used: 1, cap: 3 },
+                    purchases: { used: 12, cap: 150 },
                     by_plan: [
                         {
                             plan_id: PLAN_ID,
@@ -354,6 +356,16 @@ describe('the project tools, in detail', () => {
                     by_plan_truncated: false,
                 },
             });
+        });
+
+        it('reads a project of an API that counts no offer nor purchase', async () => {
+            const { offers: _offers, purchases: _purchases, ...usage } = answers.project.usage;
+            api.answer(200, { ...answers.project, usage });
+
+            const result = (await call('get_project')).structuredContent as Data;
+
+            expect(result.usage.offers).toBeNull();
+            expect(result.usage.purchases).toBeNull();
         });
 
         it('says what the sentence is and is not', async () => {
@@ -434,7 +446,7 @@ describe('the project tools, in detail', () => {
                 revalidate_after: 60,
             });
             expect(sentence(one)).toMatch(
-                /^Access is granted on that plan: status unpaid, payment late\./,
+                /^Access is granted on that slug through a subscription: status unpaid, payment late\./,
             );
             expect(api.projectCalls()[0]?.query).toEqual({
                 email: 'ada@example.test',
@@ -472,7 +484,7 @@ describe('the project tools, in detail', () => {
                 access_until: answers.blockedAccessAnswer.access_until,
             });
             expect(sentence(one)).toMatch(
-                /^Access is granted on that plan: status active, payment paid\. Its charges are blocked \(puller_not_allowed\), not by the subscriber: see `blocked_reason`\./,
+                /^Access is granted on that slug through a subscription: status active, payment paid\. Its charges are blocked \(puller_not_allowed\), not by the subscriber: see `blocked_reason`\./,
             );
         });
 
