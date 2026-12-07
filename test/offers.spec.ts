@@ -61,6 +61,7 @@ describe('the offers and accesses', () => {
                 id: OFFER_ID,
                 name: `Pro lifetime ${POISON}`,
                 description: `Forever ${POISON}`,
+                logo_url: 'https://api.mesub.io/logos/pro.png',
                 status: 'ACTIVE',
                 access_slug: 'pro',
                 access_name: `Pro ${POISON}`,
@@ -71,6 +72,7 @@ describe('the offers and accesses', () => {
                 access_days: null,
                 amount_usd: '200.00',
                 payout_address: RECEIVER,
+                receiver_missing_since: '2026-10-01T12:00:00.000Z',
                 stops_with_plans: true,
                 prepared_by: null,
                 review_url: null,
@@ -121,6 +123,15 @@ describe('the offers and accesses', () => {
             expect(offer.amount_display).toBe(
                 `200000000 in the smallest unit of mint ${asset} (decimals unknown)`,
             );
+        });
+
+        it('drops a logo that is no plain address, and reads an API without logo or missing payout', async () => {
+            const { logoUrl: _logo, receiverMissingSince: _missing, ...older } = answers.offers[0]!;
+            api.answer(200, [{ ...answers.offers[0], logoUrl: 'javascript:alert(1)' }, older]);
+            const { offers } = (await call('list_offers')).structuredContent as Data;
+
+            expect(offers[0].logo_url).toBeNull();
+            expect(offers[1]).toMatchObject({ logo_url: null, receiver_missing_since: null });
         });
 
         it('refuses an answer that does not fit, whole', async () => {
@@ -303,6 +314,7 @@ describe('the offers and accesses', () => {
                         amount_paid_display: '200 USDC',
                         amount_refunded: '0',
                         amount_refunded_display: '0 USDC',
+                        amount_usd: '200.00',
                         tx_id: answers.SIGNATURE,
                         paid_at: '2026-10-01T12:00:00.000Z',
                     },

@@ -23,6 +23,7 @@ export const offerOutput = z.object({
     id: z.string(),
     name: z.string(),
     description: z.string().nullable(),
+    logo_url: z.string().nullable(),
     status: state(
         OFFER_STATUSES,
         'PREPARED: an agent prepared it, it sells nothing until the merchant activates it. ' +
@@ -37,6 +38,10 @@ export const offerOutput = z.object({
     access_kind: state(ACCESS_KINDS),
     access_days: z.number().nullable().describe("A pass's days; null on a lifetime."),
     payout_address: z.string().describe('The wallet a sale pays.'),
+    receiver_missing_since: z
+        .string()
+        .nullable()
+        .describe('Since when that wallet cannot take the token: buyers are refused.'),
     stops_with_plans: z.boolean().describe('It stops selling when the plans of its access stop.'),
     prepared_by: z
         .object({ client_name: z.string(), at: z.string() })
@@ -54,6 +59,7 @@ export function offerOut(offer: Offer): z.input<typeof offerOutput> {
         id: offer.id,
         name: offer.name,
         description: offer.description,
+        logo_url: offer.logoUrl,
         status: offer.status,
         access_slug: offer.access.slug,
         access_name: offer.access.name,
@@ -64,6 +70,7 @@ export function offerOut(offer: Offer): z.input<typeof offerOutput> {
         access_kind: offer.accessKind,
         access_days: offer.accessDays,
         payout_address: offer.payoutAddress,
+        receiver_missing_since: offer.receiverMissingSince,
         stops_with_plans: offer.stopsWithPlans,
         prepared_by: offer.preparedBy && {
             client_name: offer.preparedBy.clientName,

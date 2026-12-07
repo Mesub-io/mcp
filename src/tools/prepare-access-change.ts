@@ -66,7 +66,8 @@ export const prepareAccessChange = defineTool({
         'merge keeps the slug of `access_id`, the target: `from_access_id` leaves the list ' +
         'and its slug and aliases answer for the target as aliases, so its customers gain ' +
         "the target's slug. A plan taken out keeps its own slug and its subscribers lose the " +
-        "access's. The plan that gives the access its slug cannot be taken out (`fixed` in " +
+        "access's; its buyers keep the access, losing only the plan's slug, and no offer " +
+        'stops. The plan that gives the access its slug cannot be taken out (`fixed` in ' +
         '`list_accesses`). A rename changes the name, never a slug. Nothing moves until the ' +
         'Owner or an Admin applies it from the link this returns; no tool applies or ' +
         'dismisses it. Give the merchant the link and repeat the change as the result states it.',

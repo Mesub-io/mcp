@@ -60,7 +60,8 @@ export const prepareOffer = defineTool({
         'plan sold once too. Ask for the name, the price, the token and the kind (lifetime, ' +
         'or a pass and its days), and which access it grants: never guess them. It sells ' +
         'nothing: it waits as PREPARED until the Owner or an Admin opens the link this ' +
-        'returns and activates it. Never say it is on sale. It pays the organization wallet: ' +
+        'returns and activates it. Never say it is on sale. No tool edits, archives, deletes ' +
+        'or reactivates an offer, or makes a checkout link. It pays the organization wallet: ' +
         'no tool names where an offer pays. It never sets a slug: the access is one that ' +
         'exists, by its slug from `list_accesses`, or a new one whose slug Mesub derives ' +
         'from its name. A prepared offer holds one of the offer places of the tier until it ' +

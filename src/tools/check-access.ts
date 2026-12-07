@@ -34,7 +34,8 @@ const answerOutput = z.object({
         .string()
         .nullable()
         .describe(
-            'What grants `access`: `subscription`, or `purchase` (a paid one-time purchase). ' +
+            'What grants `access`: `subscription`, or `purchase` (a paid one-time purchase, ' +
+                'found by `external_id` or `email`, never by wallet). ' +
                 "Null without access. The other fields stay the subscription's, `status` " +
                 '`none` when there is none.',
         ),

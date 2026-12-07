@@ -50,7 +50,7 @@ export const accessChangeOutput = z.object({
                 // take_out: buyers keep the access through its offers.
                 buyers: z.number().nullable(),
                 buyers_keep: z.array(z.string()),
-                buyers_lose: z.array(z.string()),
+                buyers_lose: z.array(z.string()).describe("The plan's slug."),
             }),
             z.object({ from: z.string(), to: z.string() }),
         ])
