@@ -264,7 +264,7 @@ describe('prepare_offer', () => {
 
     describe('refusals', () => {
         it.each([
-            [403, 'offer_cap_reached', /archives one or moves the project up/],
+            [403, 'offer_cap_reached', /deletes a prepared one, or moves the project up/],
             [409, 'offer_name_taken', /`list_offers` returns the names in use/],
             [404, 'access_not_found', /never make a slug up/],
             [400, 'token_not_offered', /does not have that token/],

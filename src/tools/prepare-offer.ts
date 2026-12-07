@@ -64,7 +64,7 @@ export const prepareOffer = defineTool({
         'no tool names where an offer pays. It never sets a slug: the access is one that ' +
         'exists, by its slug from `list_accesses`, or a new one whose slug Mesub derives ' +
         'from its name. A prepared offer holds one of the offer places of the tier until it ' +
-        'is activated or archived: Free holds 1 active offer and 30 paid purchases in all, ' +
+        'is deleted or archived: Free holds 1 active offer and 30 paid purchases in all, ' +
         'Dev 3 offers and 150 purchases, Business no cap. Repeat the name, the price, the ' +
         'kind and the access to the merchant as the result states them, and give them the link.',
     inputSchema: z
@@ -150,7 +150,7 @@ export const prepareOffer = defineTool({
     }),
     annotations: {
         readOnlyHint: false,
-        // It adds a draft and overwrites nothing: the merchant archives it in the dashboard.
+        // It adds a draft and overwrites nothing: the merchant deletes it in the dashboard.
         destructiveHint: false,
         // A second call is a second offer, or a refusal for the name.
         idempotentHint: false,
@@ -191,7 +191,7 @@ export const prepareOffer = defineTool({
             throw new ToolRefusal(
                 'prepared_offer_mismatch',
                 `Mesub prepared an offer that is not the one asked for: its ${differs.join(', its ')} ` +
-                    'differ. Tell the merchant not to activate it and to archive it in the ' +
+                    'differ. Tell the merchant not to activate it and to delete it in the ' +
                     'dashboard, under Offers. Do not prepare it again before they have.',
             );
         }
