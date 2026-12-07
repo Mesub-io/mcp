@@ -47,6 +47,10 @@ export const accessChangeOutput = z.object({
                 subscribers: z.number(),
                 keeps: z.array(z.string()),
                 loses: z.array(z.string()),
+                // take_out: buyers keep the access through its offers.
+                buyers: z.number().nullable(),
+                buyers_keep: z.array(z.string()),
+                buyers_lose: z.array(z.string()),
             }),
             z.object({ from: z.string(), to: z.string() }),
         ])
@@ -73,7 +77,8 @@ export const STALE_ADVICE: Record<(typeof STALE_CODES)[number], string> = {
         "The access wears the plan's slug, so the plan cannot leave it: offer to rename the " +
         'access or to merge it instead.',
     buyers_hold_slug:
-        "Buyers hold the access through the plan's slug, an alias there: the plan stays.",
+        'Buyers held the access when it was tried. A plan now leaves even then, its buyers ' +
+        'keeping the access through its offers: prepare it again if the merchant still wants it.',
     slug_taken:
         'The slug the plan would take back answers for another access or plan: the merchant ' +
         'resolves it in the dashboard.',
@@ -96,7 +101,13 @@ const nested = (slugs: string[]) => slugs.slice(0, MAX_NESTED_ITEMS);
 export function previewCut(change: AccessChange): boolean {
     const preview = change.preview as Record<string, unknown> | null;
     if (preview === null) return false;
-    const lists = [preview.aliases, preview.keeps, preview.loses];
+    const lists = [
+        preview.aliases,
+        preview.keeps,
+        preview.loses,
+        preview.buyersKeep,
+        preview.buyersLose,
+    ];
     for (const side of [preview.from, preview.into]) {
         if (typeof side === 'object' && side !== null)
             lists.push((side as { gains: unknown }).gains);
@@ -125,6 +136,9 @@ function previewOut(
             subscribers: preview.subscribers,
             keeps: nested(preview.keeps),
             loses: nested(preview.loses),
+            buyers: preview.buyers,
+            buyers_keep: nested(preview.buyersKeep),
+            buyers_lose: nested(preview.buyersLose),
         };
     }
     return { from: preview.from, to: preview.to };

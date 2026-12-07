@@ -190,8 +190,8 @@ function accessChangeAdvice({ code, status }: Refused): string | undefined {
     if (code === 'plan_bound_to_access') {
         return (
             'Nothing was prepared. That plan cannot leave the access: the access wears its ' +
-            'slug, or buyers hold the access under it. Tell the merchant; a merge or a rename ' +
-            'may do what they want instead.'
+            'slug, or that slug answers for another access. Tell the merchant; a merge or a ' +
+            'rename may do what they want instead.'
         );
     }
     if (code === 'access_merge_self') {
