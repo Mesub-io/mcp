@@ -112,6 +112,11 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest # a public repository never runs on our own machines
     timeout-minutes: 15
+    # Only so the Deployments panel records each dev release (#129): the job
+    # reads none of the environment's secrets, it curls a public address.
+    environment:
+      name: dev
+      url: https://mcp-dev.mesub.io/health
     permissions:
       contents: read
     # A newer merge supersedes an older check.
