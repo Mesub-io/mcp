@@ -22,6 +22,7 @@ function saleOut(sale: AgentSale) {
         amount_paid_display: assetAmount(sale.amountPaid, sale),
         amount_refunded: sale.amountRefunded,
         amount_refunded_display: assetAmount(sale.amountRefunded, sale),
+        amount_usd: sale.amountUsd,
         tx_id: sale.txId,
         paid_at: sale.paidAt,
     };
@@ -73,6 +74,7 @@ export const listSales = defineTool({
                 amount_paid_display: z.string(),
                 amount_refunded: z.string(),
                 amount_refunded_display: z.string(),
+                amount_usd: z.string().nullable().describe('Null: unpriced.'),
                 tx_id: z.string().nullable(),
                 paid_at: z.string(),
             }),

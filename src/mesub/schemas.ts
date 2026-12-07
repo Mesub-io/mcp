@@ -750,7 +750,7 @@ const totals = z.object({
 /** One-time sales over a window: counted, and summed per token. */
 const salesTotals = z.object({
     count,
-    // The priced tokens only, at today's price.
+    // The priced sales only, each at the price when it was paid.
     amountUsd: usd,
     // Sales in a token nobody prices today, outside amountUsd.
     unpriced: count,
@@ -873,6 +873,11 @@ const offerSchema = z.object({
     access: z.object({ id, slug: plain, name: text(MAX_NAME_LENGTH) }),
     name: text(MAX_NAME_LENGTH),
     description: text(MAX_DESCRIPTION_LENGTH).nullable(),
+    // Its own logo. Null without one, from an older API, and for one that is no plain link.
+    logoUrl: z
+        .string()
+        .nullish()
+        .transform((value) => (value != null && isLink(value) ? value : null)),
     status: code(),
     // Null for an asset no longer on the list of tokens.
     token: z.string().max(20).nullable(),
@@ -888,6 +893,8 @@ const offerSchema = z.object({
     // A pass's length; null on a lifetime.
     accessDays: count.nullable(),
     payoutAddress: plain,
+    // Since when the payout has no usable account for the token. Null: none missing, or an older API.
+    receiverMissingSince: date.nullish().default(null),
     stopsWithPlans: z.boolean(),
     // The agent that prepared it, by the name its application gave itself. Null: the merchant made it.
     preparedBy: z
@@ -927,6 +934,8 @@ export const agentSalePageSchema = z.object({
             amountDue: amount,
             amountPaid: amount,
             amountRefunded: amount,
+            // What was paid, in dollars at the price then. Null: unpriced, or an older API.
+            amountUsd: usd.nullish().default(null),
             txId: plain.nullable(),
             paidAt: date,
         }),

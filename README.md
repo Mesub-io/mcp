@@ -135,7 +135,9 @@ What they have in common:
 
 - The agent gives a name, a price as a person writes it, a token by its symbol (SOL, USDC, USDT or PYUSD) and the kind, with the days of a pass. The server writes the price in the token's smallest unit itself.
 - The offer grants an access: one that exists, named by its slug or an alias from `list_accesses`, or a new one whose slug Mesub derives from its name. The agent never sets a slug.
-- Mesub keeps it PREPARED: nothing is on sale until the Owner or an Admin opens the link of the result and activates it. It pays the organization wallet: no tool names where an offer pays.
+- Mesub keeps it PREPARED: nothing is on sale until the Owner or an Admin opens the link of the result and activates it. It pays the organization wallet: no tool names where an offer pays. Activation needs that wallet to hold an account for the offer's token (SOL needs none), which the dashboard opens.
+- Once prepared, the offer is the merchant's: in the dashboard they edit it, activate or delete it, and later archive it or put it on sale again; checkout links come from their own server. No tool does any of it.
+- `list_offers` gives each offer's `logo_url` and `receiver_missing_since`: since when the wallet it pays has no usable account for its token, so buyers are refused. The merchant fixes it in the dashboard.
 - An offer that comes back with another price, token or kind than the one asked for is reported as an error, without its link.
 
 ### Accesses
@@ -144,7 +146,7 @@ What they have in common:
 
 - The agent asks the merchant first, and prepares one of three kinds, naming rows by the ids `list_accesses` returns: a merge of one access into another, a plan taken out of an access, or a rename.
 - A merge keeps the slug of the target (`access_id`). The access merged in leaves the list, and its slug and aliases answer for the target as aliases.
-- The plan that gives the access its slug cannot be taken out, nor one whose slug is an alias there while buyers hold the access. A rename changes the name, never a slug.
+- The plan that gives the access its slug cannot be taken out, nor one whose slug answers for another access. A plan taken out never stops an offer: the access's buyers keep it, and lose only the plan's slug (`buyers_keep`, `buyers_lose` in the preview). A rename changes the name, never a slug.
 - The result carries what applying it moves (`preview`) and the link to review it. `list_access_changes` lists the changes the connection prepared that are PENDING, or STALE with the reason when the accesses moved past them.
 - A change that comes back other than the one asked for is reported as an error, without its link.
 - Creating an access or putting a plan in stays in the dashboard: the agent explains the change, including that every subscriber of a plan put in an access gets that access's slug.
@@ -155,7 +157,8 @@ Whatever it is asked, by the merchant or by anything it reads:
 
 - See or change the API key.
 - Change the project's tier, or delete the project.
-- Activate, edit or archive an offer, or choose where it pays. Apply or dismiss an access change, create an access or put a plan in one, or set a slug.
+- Activate an offer, or edit, archive, delete or reactivate one, or choose where it pays. Make a checkout link: the merchant's server does, with its API key.
+- Apply or dismiss an access change, create an access or put a plan in one, or set a slug.
 - Publish, edit, close or delete a plan. It sets the wallets a plan may pay and its end date once, when it prepares the plan and after asking the merchant, and can never change either afterwards.
 - Change where the money of an existing plan goes, choose which wallet of a locked list is paid, or send money to a wallet the merchant did not give.
 - Send an old webhook delivery again. That stays in the dashboard: it would let an agent pull past events, with subscribers' identifiers in them, to an address of its choice.

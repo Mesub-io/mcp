@@ -12,7 +12,7 @@ import { defineTool } from './tool.js';
 
 const salesTotals = z.object({
     count: z.number(),
-    amount_usd: z.string().describe("Priced tokens only, at today's price."),
+    amount_usd: z.string().describe('Priced sales only, each at its price when paid.'),
     unpriced: z.number(),
     by_token: z.array(
         z.object({
