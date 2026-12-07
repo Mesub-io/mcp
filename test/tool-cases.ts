@@ -1,6 +1,10 @@
 import * as answers from './fixtures/agent-answers.js';
 import {
+    ACCESS_ID,
     DELIVERY_ID,
+    OTHER_ACCESS_ID,
+    OFFER_ID,
+    SALE_ID,
     PLAN_ID,
     USDC,
     SUBSCRIPTION_ID,
@@ -65,6 +69,46 @@ export const CASES: ToolCase[] = [
         body: undefined,
         status: 200,
         answer: answers.planDetail,
+    },
+    {
+        tool: 'list_offers',
+        args: {},
+        method: 'GET',
+        pathname: '/agent/offers',
+        query: {},
+        body: undefined,
+        status: 200,
+        answer: answers.offers,
+    },
+    {
+        tool: 'list_accesses',
+        args: {},
+        method: 'GET',
+        pathname: '/agent/accesses',
+        query: {},
+        body: undefined,
+        status: 200,
+        answer: answers.accesses,
+    },
+    {
+        tool: 'list_access_changes',
+        args: {},
+        method: 'GET',
+        pathname: '/agent/access-changes',
+        query: {},
+        body: undefined,
+        status: 200,
+        answer: answers.accessChanges,
+    },
+    {
+        tool: 'list_sales',
+        args: { offer_id: OFFER_ID, external_id: 'cus_42', limit: 10, starting_after: SALE_ID },
+        method: 'GET',
+        pathname: '/agent/sales',
+        query: { offer: OFFER_ID, externalId: 'cus_42', limit: '10', startingAfter: SALE_ID },
+        body: undefined,
+        status: 200,
+        answer: answers.sales,
     },
     {
         tool: 'list_subscriptions',
@@ -264,6 +308,40 @@ export const CASES: ToolCase[] = [
         status: 201,
         answer: answers.teamPreparedPlan,
     },
+    {
+        tool: 'prepare_offer',
+        args: {
+            name: 'Pro pass',
+            token: 'USDC',
+            price: '49.99',
+            access_kind: 'PASS',
+            access_days: 30,
+            access: 'pro',
+        },
+        method: 'POST',
+        pathname: '/agent/offers',
+        query: {},
+        body: {
+            name: 'Pro pass',
+            access: 'pro',
+            token: 'USDC',
+            amount: '49990000',
+            accessKind: 'PASS',
+            accessDays: 30,
+        },
+        status: 201,
+        answer: answers.preparedOffer,
+    },
+    {
+        tool: 'prepare_access_change',
+        args: { kind: 'merge', access_id: ACCESS_ID, from_access_id: OTHER_ACCESS_ID },
+        method: 'POST',
+        pathname: '/agent/access-changes',
+        query: {},
+        body: { kind: 'merge', accessId: ACCESS_ID, fromAccessId: OTHER_ACCESS_ID },
+        status: 201,
+        answer: answers.preparedAccessChange,
+    },
 ];
 
 /** The writes whose answer names the project they acted on: every write but a deletion. */
@@ -276,6 +354,8 @@ export const ECHOED = [
     'regenerate_webhook_secret',
     'send_test_webhook',
     'prepare_plan',
+    'prepare_offer',
+    'prepare_access_change',
 ];
 
 /** The tools that take `project`: all but `list_projects`, which lists what it may be. */
@@ -296,6 +376,10 @@ export const ANNOTATIONS: Record<string, [boolean, boolean, boolean, boolean]> =
     get_project: [true, false, true, false],
     list_plans: [true, false, true, false],
     get_plan: [true, false, true, false],
+    list_offers: [true, false, true, false],
+    list_accesses: [true, false, true, false],
+    list_access_changes: [true, false, true, false],
+    list_sales: [true, false, true, false],
     list_subscriptions: [true, false, true, false],
     get_subscription: [true, false, true, false],
     check_access: [true, false, true, false],
@@ -315,4 +399,6 @@ export const ANNOTATIONS: Record<string, [boolean, boolean, boolean, boolean]> =
     send_test_webhook: [false, false, false, true],
     // It creates a draft inside Mesub and nothing else: not destructive, not on chain.
     prepare_plan: [false, false, false, false],
+    prepare_offer: [false, false, false, false],
+    prepare_access_change: [false, false, false, false],
 };

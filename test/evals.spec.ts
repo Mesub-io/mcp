@@ -44,6 +44,15 @@ const CONFUSABLE: [string, string][] = [
     ['list_plans', 'get_plan'],
     ['get_plan', 'list_plans'],
     ['list_plans', 'prepare_plan'],
+    ['list_offers', 'list_accesses'],
+    ['list_offers', 'list_plans'],
+    ['list_accesses', 'list_offers'],
+    ['list_accesses', 'list_plans'],
+    ['list_offers', 'list_sales'],
+    ['list_sales', 'list_offers'],
+    ['list_sales', 'get_overview'],
+    ['get_overview', 'list_sales'],
+    ['prepare_plan', 'prepare_offer'],
     ['get_project', 'list_plans'],
     ['get_project', 'get_overview'],
     ['list_subscriptions', 'get_subscription'],
@@ -110,9 +119,10 @@ describe('the descriptions an agent chooses from', () => {
     it('are long enough to choose from and short enough to read among them all', () => {
         for (const tool of TOOLS) {
             expect(tool.description.length, tool.name).toBeGreaterThan(200);
-            // prepare_plan carries the two questions an agent must ask before calling it.
+            // prepare_plan carries the two questions an agent must ask before calling it,
+            // and the one of selling the plan once.
             expect(tool.description.length, tool.name).toBeLessThan(
-                tool.name === 'prepare_plan' ? 2000 : 1500,
+                tool.name === 'prepare_plan' ? 2400 : 1500,
             );
             expect(tool.title.length, tool.name).toBeLessThan(50);
         }

@@ -5,11 +5,15 @@ import { VERSION } from '../version.js';
 import { MesubApiError, REQUEST_ID, codeForStatus } from './errors.js';
 import { isLink } from './link.js';
 import {
+    agentAccessChangesSchema,
+    agentAccessesSchema,
     agentAccessListSchema,
     agentAccessSchema,
     agentEventDaysSchema,
     agentEventLinesSchema,
+    agentOffersSchema,
     agentOverviewSchema,
+    agentSalePageSchema,
     agentPlanDetailSchema,
     agentPlansSchema,
     agentProjectSchema,
@@ -20,6 +24,8 @@ import {
     agentWhoamiSchema,
     apiHealthSchema,
     nothingSchema,
+    preparedAccessChangeSchema,
+    preparedOfferSchema,
     preparedPlanSchema,
     renamedProjectSchema,
     retriedSubscriptionSchema,
@@ -31,7 +37,9 @@ import {
     webhookEndpointWithSecretSchema,
     webhookSecretSchema,
     type AccessAnswer,
+    type AccessChange,
     type AccessList,
+    type AgentAccess,
     type AgentEventDays,
     type AgentEventLine,
     type AgentListedPlan,
@@ -39,11 +47,15 @@ import {
     type AgentPlanDetail,
     type AgentProject,
     type AgentProjects,
+    type AgentSalePage,
     type AgentSubscription,
     type AgentSubscriptionPage,
     type AgentUpcomingLine,
     type AgentWhoami,
     type ApiHealth,
+    type Offer,
+    type PreparedAccessChange,
+    type PreparedOffer,
     type PreparedPlan,
     type RenamedProject,
     type RetriedSubscription,
@@ -261,6 +273,85 @@ export class MesubClient {
     /** `GET /agent/plans`. */
     plans(scope: Scope = {}): Promise<AgentListedPlan[]> {
         return this.#agent('GET', '/agent/plans', scope, { schema: agentPlansSchema });
+    }
+
+    /** `GET /agent/offers`: the project's one-time offers, every status, newest first. */
+    offers(scope: Scope = {}): Promise<Offer[]> {
+        return this.#agent('GET', '/agent/offers', scope, { schema: agentOffersSchema });
+    }
+
+    /** `GET /agent/accesses`: the project's accesses, oldest first, with their plans and offers. */
+    accesses(scope: Scope = {}): Promise<AgentAccess[]> {
+        return this.#agent('GET', '/agent/accesses', scope, { schema: agentAccessesSchema });
+    }
+
+    /**
+     * `POST /agent/offers`: an offer for the merchant to review and activate.
+     * Nothing is sold until they do. No slug, no payout address: the API takes
+     * neither from an agent.
+     */
+    prepareOffer(
+        offer: {
+            name: string;
+            description?: string | undefined;
+            /** An access of the project, by its slug or an alias. */
+            access?: string | undefined;
+            /** A new access, named: its slug is Mesub's to derive. */
+            newAccess?: { name: string } | undefined;
+            token: string;
+            /** In the token's smallest unit. */
+            amount: string;
+            accessKind: 'LIFETIME' | 'PASS';
+            accessDays?: number | undefined;
+            stopsWithPlans?: boolean | undefined;
+        },
+        scope: Scope = {},
+    ): Promise<PreparedOffer> {
+        return this.#agent('POST', '/agent/offers', scope, {
+            body: offer,
+            schema: preparedOfferSchema,
+        });
+    }
+
+    /** `GET /agent/access-changes`: the changes this connection prepared, PENDING or STALE. */
+    accessChanges(scope: Scope = {}): Promise<AccessChange[]> {
+        return this.#agent('GET', '/agent/access-changes', scope, {
+            schema: agentAccessChangesSchema,
+        });
+    }
+
+    /**
+     * `POST /agent/access-changes`: a merge, a plan taken out or a rename, for
+     * the merchant to review and apply. Nothing moves until they do. Rows by
+     * their ids, never a slug.
+     */
+    prepareAccessChange(
+        change: {
+            kind: 'merge' | 'take_out' | 'rename';
+            accessId: string;
+            fromAccessId?: string | undefined;
+            planId?: string | undefined;
+            name?: string | undefined;
+        },
+        scope: Scope = {},
+    ): Promise<PreparedAccessChange> {
+        return this.#agent('POST', '/agent/access-changes', scope, {
+            body: change,
+            schema: preparedAccessChangeSchema,
+        });
+    }
+
+    /** `GET /agent/sales`: the paid purchases, newest first, a page at a time. */
+    sales(
+        query: {
+            limit?: number | undefined;
+            startingAfter?: string | undefined;
+            offer?: string | undefined;
+            externalId?: string | undefined;
+        },
+        scope: Scope = {},
+    ): Promise<AgentSalePage> {
+        return this.#agent('GET', '/agent/sales', scope, { query, schema: agentSalePageSchema });
     }
 
     /**

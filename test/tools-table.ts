@@ -7,7 +7,10 @@ export const TABLE_END = '<!-- tools:end -->';
 const GROUPS: [ToolGroup, string][] = [
     ['Read', 'They change nothing.'],
     ['Act', 'They change the project, or make Mesub call a server of the merchant.'],
-    ['Prepare', 'It leaves the merchant something to review and sign, and publishes nothing.'],
+    [
+        'Prepare',
+        'It leaves the merchant something to review and sign or activate, and publishes nothing.',
+    ],
 ];
 
 /** What a client is told about a tool, and decides from whether to ask its user first. */

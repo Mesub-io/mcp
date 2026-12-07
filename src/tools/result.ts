@@ -136,6 +136,73 @@ function prepareAdvice({ code, status, walletUrl }: Refused): string | undefined
     return undefined;
 }
 
+/** What only the merchant can do about an offer that was not prepared, and what the agent can. */
+function offerAdvice(refusal: Refused): string | undefined {
+    const { code, status } = refusal;
+    if (code === 'wallet_required' || code === 'team_wallet_required') {
+        return prepareAdvice(refusal);
+    }
+    if (code === 'offer_cap_reached') {
+        return (
+            'Nothing was prepared. The project holds all the offers its tier carries, prepared ' +
+            'ones included: relay the message. The merchant archives one, deletes a prepared ' +
+            'one, or moves the project up, in the dashboard; no tool here does any of it.'
+        );
+    }
+    if (code === 'offer_name_taken') {
+        return (
+            'Nothing was prepared. Ask the merchant for another name: `list_offers` returns ' +
+            'the names in use.'
+        );
+    }
+    if (code === 'access_not_found') {
+        return (
+            'Nothing was prepared. Take the access from `list_accesses`, its slug or an alias, ' +
+            'or leave `access` out for a new one: never make a slug up.'
+        );
+    }
+    if (code === 'token_not_offered') {
+        return (
+            'Nothing was prepared. This Mesub does not have that token: ask the merchant for ' +
+            'another one.'
+        );
+    }
+    if (status === 403) {
+        return 'Nothing was prepared. Relay that message to the merchant as it is.';
+    }
+    return undefined;
+}
+
+/** What the agent can do about an access change that was not prepared. */
+function accessChangeAdvice({ code, status }: Refused): string | undefined {
+    if (code === 'access_not_found') {
+        return (
+            'Nothing was prepared. Take the ids from `list_accesses`: an access merged ' +
+            'already is not there any more. Never make an id up.'
+        );
+    }
+    if (code === 'plan_not_found') {
+        return (
+            'Nothing was prepared. The access holds no plan of that id: take it from the ' +
+            "access's plans in `list_accesses`."
+        );
+    }
+    if (code === 'plan_bound_to_access') {
+        return (
+            'Nothing was prepared. That plan cannot leave the access: the access wears its ' +
+            'slug, or that slug answers for another access. Tell the merchant; a merge or a ' +
+            'rename may do what they want instead.'
+        );
+    }
+    if (code === 'access_merge_self') {
+        return 'Nothing was prepared. An access cannot merge into itself: ask which two to merge.';
+    }
+    if (status === 403) {
+        return 'Nothing was prepared. Relay that message to the merchant as it is.';
+    }
+    return undefined;
+}
+
 /** What a refused retry by hand leaves to do: nothing here, as long as the cause lasts. */
 function retryAdvice({ code }: Refused): string | undefined {
     if (code === 'retry_cannot_succeed') {
@@ -181,6 +248,14 @@ const PROJECT_ADVICE: Record<string, string> = {
 const PREPARED_ALREADY =
     ' Read `list_plans` before preparing it again: a plan of that name waiting in To sign (PENDING) means ' +
     'this call went through.';
+/** The same for an access change. */
+const CHANGE_PREPARED_ALREADY =
+    ' Read `list_access_changes` before preparing it again: the same change PENDING means this ' +
+    'call went through.';
+/** The same for an offer. */
+const OFFER_PREPARED_ALREADY =
+    ' Read `list_offers` before preparing it again: an offer of that name PREPARED means this ' +
+    'call went through.';
 
 /**
  * What the agent can do about a refusal, from its `code`, its status and the
@@ -191,7 +266,14 @@ const PREPARED_ALREADY =
 export function adviceFor(refusal: Refused, tool?: string): string {
     const { code, status, retryable, retryAfterSeconds } = refusal;
     const seconds = retryAfterSeconds === null ? null : `${retryAfterSeconds} seconds`;
-    const preparing = tool === 'prepare_plan';
+    const already =
+        tool === 'prepare_plan'
+            ? PREPARED_ALREADY
+            : tool === 'prepare_offer'
+              ? OFFER_PREPARED_ALREADY
+              : tool === 'prepare_access_change'
+                ? CHANGE_PREPARED_ALREADY
+                : '';
 
     if (status === 429) {
         const wait = `wait ${seconds ?? 'a minute'}, then call again.`;
@@ -203,7 +285,13 @@ export function adviceFor(refusal: Refused, tool?: string): string {
     if (code === 'invalid_agent_token') {
         return 'The connection to Mesub expired or was revoked: connect again, then repeat the call.';
     }
-    if (code === 'result_too_large' || code === 'prepared_plan_mismatch') return '';
+    if (
+        code === 'result_too_large' ||
+        code === 'prepared_plan_mismatch' ||
+        code === 'prepared_offer_mismatch' ||
+        code === 'prepared_access_change_mismatch'
+    )
+        return '';
     if (code === 'response_too_large') {
         return (
             'Ask for less: a narrower filter (one plan, one group, a search), a shorter ' +
@@ -213,7 +301,7 @@ export function adviceFor(refusal: Refused, tool?: string): string {
     if (code === 'unexpected') {
         return (
             'Nothing here says whether a change went through: read the current state before ' +
-            `calling again.${preparing ? PREPARED_ALREADY : ''}`
+            `calling again.${already}`
         );
     }
     // Before what a tool or a status says: the same answer from every tool.
@@ -221,7 +309,14 @@ export function adviceFor(refusal: Refused, tool?: string): string {
     const project = Object.hasOwn(PROJECT_ADVICE, code) ? PROJECT_ADVICE[code] : undefined;
     if (project !== undefined) return project;
 
-    const prepare = preparing ? prepareAdvice(refusal) : undefined;
+    const prepare =
+        tool === 'prepare_plan'
+            ? prepareAdvice(refusal)
+            : tool === 'prepare_offer'
+              ? offerAdvice(refusal)
+              : tool === 'prepare_access_change'
+                ? accessChangeAdvice(refusal)
+                : undefined;
     if (prepare !== undefined) return prepare;
     const retry = tool === 'retry_charge' ? retryAdvice(refusal) : undefined;
     if (retry !== undefined) return retry;
@@ -245,11 +340,11 @@ export function adviceFor(refusal: Refused, tool?: string): string {
     if (status === null && code === 'unavailable') {
         return (
             'Temporary: call again in a moment. If the call was a change, read the current ' +
-            `state first: it may have gone through.${preparing ? PREPARED_ALREADY : ''}`
+            `state first: it may have gone through.${already}`
         );
     }
     if (retryable) {
-        return `Temporary: call again in ${seconds ?? 'a moment'}.${preparing ? PREPARED_ALREADY : ''}`;
+        return `Temporary: call again in ${seconds ?? 'a moment'}.${already}`;
     }
     return '';
 }

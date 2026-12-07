@@ -1,13 +1,54 @@
 import * as z from 'zod';
 
-import { OVERVIEW_DAYS } from '../mesub/schemas.js';
+import { OVERVIEW_DAYS, type AgentOverview } from '../mesub/schemas.js';
 import { DATA_NOTICE, plural } from '../text.js';
 import { planFilter, projectInput } from './inputs.js';
 import { capped, MAX_LIST_ITEMS, MAX_NESTED_ITEMS } from './limits.js';
+import { assetAmount } from './list-offers.js';
 import { displayAmount } from './money.js';
 import { externalId, reason, reasonLabel, rowProject, state, symbol, token } from './shapes.js';
 import { snake } from './snake.js';
 import { defineTool } from './tool.js';
+
+const salesTotals = z.object({
+    count: z.number(),
+    amount_usd: z.string().describe('Priced sales only, each at its price when paid.'),
+    unpriced: z.number(),
+    by_token: z.array(
+        z.object({
+            asset_id: z.string(),
+            token: z.object({
+                symbol: z.string().nullable(),
+                mint: z.string().nullable(),
+                decimals: z.number().nullable(),
+            }),
+            count: z.number(),
+            amount: z.string(),
+            amount_display: z.string(),
+            amount_usd: z.string().nullable(),
+        }),
+    ),
+});
+
+type SalesIn = NonNullable<AgentOverview['overview']['sales']>['current'];
+
+function salesOut(sales: SalesIn) {
+    const byToken = capped(sales.byToken, MAX_NESTED_ITEMS);
+    return {
+        totals: {
+            ...snake({ ...sales, byToken: [] }),
+            by_token: byToken.kept.map((line) => ({
+                ...snake(line),
+                amount_display: assetAmount(line.amount, {
+                    token: line.token.symbol,
+                    assetId: line.assetId,
+                    decimals: line.token.decimals,
+                }),
+            })),
+        },
+        truncated: byToken.truncated,
+    };
+}
 
 const totals = z.object({
     collected_usd: z.string(),
@@ -41,6 +82,7 @@ export const getOverview = defineTool({
         'whose side they are on, and the next charges due. Use it for "how is revenue", ' +
         '"how many payments failed this month", "what is my churn". It is the summary: for ' +
         'the charges themselves use `list_events`, for the subscribers `list_subscriptions`. ' +
+        'It also sums the one-time sales per token and in dollars; each sale is `list_sales`. ' +
         'Dollar figures are decimal strings to quote as they are. Changes nothing.',
     inputSchema: z.strictObject({
         project: projectInput('any'),
@@ -83,6 +125,13 @@ export const getOverview = defineTool({
                 }),
             ),
             activity: z.array(z.object({ day: z.string(), pulls: z.number() })),
+            sales: z
+                .object({
+                    current: salesTotals,
+                    previous: z.object({ count: z.number(), amount_usd: z.string() }).nullable(),
+                })
+                .nullable()
+                .describe('One-time sales paid in the window, and before it. Null: not said.'),
             cards: z.object({
                 active_subscriptions: z.number(),
                 renewal_rate: z.number().nullable().describe('Percent. Null: nothing was due.'),
@@ -190,6 +239,8 @@ export const getOverview = defineTool({
         const byProject =
             overview.retriesAutomaticByProject &&
             capped(overview.retriesAutomaticByProject, MAX_NESTED_ITEMS);
+        const sales = overview.sales && salesOut(overview.sales.current);
+        const before = overview.sales?.previous ?? null;
         const { current } = overview.totals;
         const automatic = overview.retriesAutomatic;
         // Across projects, some may retry by themselves while others do not.
@@ -203,6 +254,10 @@ export const getOverview = defineTool({
                     ...snake(overview),
                     series: snake(series.kept),
                     activity: activity.kept,
+                    sales: sales && {
+                        current: sales.totals,
+                        previous: before && { count: before.count, amount_usd: before.amountUsd },
+                    },
                     retries_automatic_by_project: byProject && snake(byProject.kept),
                     next_up: nextUp.kept.map((line) => ({
                         ...snake(line),
@@ -215,6 +270,7 @@ export const getOverview = defineTool({
                     activity.truncated ||
                     nextUp.truncated ||
                     causes.truncated ||
+                    (sales?.truncated ?? false) ||
                     (byProject?.truncated ?? false),
             },
             text:
@@ -237,7 +293,11 @@ export const getOverview = defineTool({
                       : '') +
                 'Now: ' +
                 `${overview.cards.activeSubscriptions} active, ${overview.cards.late} late, ` +
-                `${overview.cards.stopped} stopped. ${DATA_NOTICE}`,
+                `${overview.cards.stopped} stopped.` +
+                (overview.sales === null || overview.sales.current.count === 0
+                    ? ''
+                    : ` ${plural(overview.sales.current.count, 'one-time sale')} (\`sales\`).`) +
+                ` ${DATA_NOTICE}`,
         };
     },
 });

@@ -136,6 +136,23 @@ export const WEBHOOK_EVENTS = [
     'subscription.access_revoked',
     'subscription.paused',
     'subscription.unpaused',
+    'purchase.paid',
+] as const;
+export const OFFER_STATUSES = ['PREPARED', 'ACTIVE', 'STOPPED', 'ARCHIVED'] as const;
+/** What grants a customer access: a subscription, or a paid one-time purchase. */
+export const ACCESS_SOURCES = ['subscription', 'purchase'] as const;
+export const ACCESS_KINDS = ['LIFETIME', 'PASS'] as const;
+/** What an agent may prepare of the accesses (#798), as the API spells it. */
+export const ACCESS_CHANGE_KINDS = ['merge', 'take_out', 'rename'] as const;
+export const ACCESS_CHANGE_STATUSES = ['PENDING', 'APPLIED', 'DISMISSED', 'STALE'] as const;
+/** Why a change went STALE (Mesub-io/backend#811). An API may add one. */
+export const STALE_CODES = [
+    'merged_elsewhere',
+    'plan_gone',
+    'slug_given',
+    'buyers_hold_slug',
+    'slug_taken',
+    'other',
 ] as const;
 
 /** How long a text somebody else wrote may be before it is cut. */
@@ -314,6 +331,9 @@ export const agentProjectSchema = z.object({
         tier,
         plans: metered,
         subscribers: metered,
+        // One-time offers and paid purchases against the tier. Null from an API older than them.
+        offers: metered.nullish().default(null),
+        purchases: metered.nullish().default(null),
         byPlan: z.array(
             z.object({
                 planId: id,
@@ -570,6 +590,10 @@ const accessAnswerSchema = z.object({
     // The subscription the answer is about. Absent from an API older than it: null then.
     subscription_id: id.nullish().transform((value) => value ?? null),
     access: z.boolean(),
+    // What grants it: a subscription or a paid purchase. Null without access, and from an older API.
+    source: code()
+        .nullish()
+        .transform((value) => value ?? null),
     status: code(),
     paused: z.boolean(),
     end_reason: code().nullable(),
@@ -723,6 +747,28 @@ const totals = z.object({
     unpriced: count,
 });
 
+/** One-time sales over a window: counted, and summed per token. */
+const salesTotals = z.object({
+    count,
+    // The priced sales only, each at the price when it was paid.
+    amountUsd: usd,
+    // Sales in a token nobody prices today, outside amountUsd.
+    unpriced: count,
+    byToken: z.array(
+        z.object({
+            assetId: plain,
+            token: z.object({
+                symbol: z.string().max(20).nullable(),
+                mint: plain.nullable(),
+                decimals,
+            }),
+            count,
+            amount,
+            amountUsd: usd.nullable(),
+        }),
+    ),
+});
+
 /** `GET /agent/overview`. */
 export const agentOverviewSchema = z.object({
     overview: z.object({
@@ -760,6 +806,11 @@ export const agentOverviewSchema = z.object({
             }),
         ),
         activity: z.array(z.object({ day: plain, pulls: count })),
+        // One-time sales, the window and the one before. Null from an API older than them.
+        sales: z
+            .object({ current: salesTotals, previous: salesTotals.nullable() })
+            .nullish()
+            .default(null),
         cards: z.object({
             activeSubscriptions: count,
             renewalRate: z.number().nullable(),
@@ -815,6 +866,180 @@ export const agentOverviewSchema = z.object({
     }),
 });
 export type AgentOverview = z.infer<typeof agentOverviewSchema>;
+
+/** A one-time offer (#763): what a project sells once, a lifetime access or a pass. */
+const offerSchema = z.object({
+    id,
+    access: z.object({ id, slug: plain, name: text(MAX_NAME_LENGTH) }),
+    name: text(MAX_NAME_LENGTH),
+    description: text(MAX_DESCRIPTION_LENGTH).nullable(),
+    // Its own logo. Null without one, from an older API, and for one that is no plain link.
+    logoUrl: z
+        .string()
+        .nullish()
+        .transform((value) => (value != null && isLink(value) ? value : null)),
+    status: code(),
+    // Null for an asset no longer on the list of tokens.
+    token: z.string().max(20).nullable(),
+    // Null for native SOL, and from an API older than the field.
+    mint: plain.nullish().default(null),
+    // CAIP-19: `<chain>/token:<mint>`, or `<chain>/slip44:501` for SOL.
+    assetId: plain,
+    decimals,
+    amount,
+    // At the latest price known; null for a token with no price, and from an older API.
+    amountUsd: usd.nullish().default(null),
+    accessKind: code(),
+    // A pass's length; null on a lifetime.
+    accessDays: count.nullable(),
+    payoutAddress: plain,
+    // Since when the payout has no usable account for the token. Null: none missing, or an older API.
+    receiverMissingSince: date.nullish().default(null),
+    stopsWithPlans: z.boolean(),
+    // The agent that prepared it, by the name its application gave itself. Null: the merchant made it.
+    preparedBy: z
+        .object({ clientName: text(MAX_NAME_LENGTH), at: date })
+        .nullish()
+        .default(null),
+    createdAt: date,
+    // Where a PREPARED offer is reviewed and activated; null on any other, and from an older API.
+    reviewUrl: link.nullish().default(null),
+});
+export type Offer = z.infer<typeof offerSchema>;
+
+/** `GET /agent/offers`. */
+export const agentOffersSchema = z.array(offerSchema);
+
+/** `POST /agent/offers`: the offer just prepared, where it is activated, and the project. */
+export const preparedOfferSchema = offerSchema.extend({
+    reviewUrl: link,
+    nextStep: text(MAX_REASON_LENGTH),
+    project: projectEcho,
+});
+export type PreparedOffer = z.infer<typeof preparedOfferSchema>;
+
+/** `GET /agent/sales`: the project's paid purchases, newest first, a page at a time. */
+export const agentSalePageSchema = z.object({
+    data: z.array(
+        z.object({
+            id,
+            offer: z.object({ id, name: text(MAX_NAME_LENGTH) }),
+            access: z.object({ slug: plain }),
+            externalId,
+            buyerAddress: plain.nullable(),
+            // Null for an asset no longer on the list of tokens.
+            token: z.string().max(20).nullable(),
+            assetId: plain,
+            decimals,
+            amountDue: amount,
+            amountPaid: amount,
+            amountRefunded: amount,
+            // What was paid, in dollars at the price then. Null: unpriced, or an older API.
+            amountUsd: usd.nullish().default(null),
+            txId: plain.nullable(),
+            paidAt: date,
+        }),
+    ),
+    hasMore: z.boolean(),
+});
+export type AgentSalePage = z.infer<typeof agentSalePageSchema>;
+export type AgentSale = AgentSalePage['data'][number];
+
+/** `GET /agent/accesses`: what a customer is given, by slug, and the plans and offers that give it. */
+export const agentAccessesSchema = z.array(
+    z.object({
+        id,
+        slug: plain,
+        name: text(MAX_NAME_LENGTH),
+        // The slugs merged into it, which answer for it too. Empty from an older API.
+        aliases: z
+            .array(plain)
+            .nullish()
+            .transform((value) => value ?? []),
+        plans: z.array(
+            z.object({
+                id,
+                slug: plain.nullable(),
+                name: text(MAX_NAME_LENGTH).nullable(),
+                status: code(),
+                // Whether it cannot be taken out of the access, and why. Absent from an older API.
+                fixed: z.boolean().nullish().default(null),
+                fixedReason: code().nullish().default(null),
+            }),
+        ),
+        offers: z.array(z.object({ id, name: text(MAX_NAME_LENGTH), status: code() })),
+        slugFixed: z.boolean(),
+        createdAt: date,
+    }),
+);
+export type AgentAccess = z.infer<typeof agentAccessesSchema>[number];
+
+/** An access as a change names it. */
+const changeAccess = z.object({ id, slug: plain, name: text(MAX_NAME_LENGTH) });
+/** Who holds one side of a merge now, and the slugs they gain. */
+const mergeSide = z.object({ subscribers: count, buyers: count, gains: z.array(plain) });
+/**
+ * What applying a change moves, as of the read: one shape per kind. One that
+ * is none of them, from an API newer than this server, reads as no preview.
+ */
+const changePreview = z
+    .union([
+        z.object({ aliases: z.array(plain), from: mergeSide, into: mergeSide }),
+        z.object({
+            subscribers: count,
+            keeps: z.array(plain),
+            loses: z.array(plain),
+            // The access's buyers, who keep it through its offers (backend #860). Absent from an older API.
+            buyers: count.nullish().transform((value) => value ?? null),
+            buyersKeep: z
+                .array(plain)
+                .nullish()
+                .transform((value) => value ?? []),
+            buyersLose: z
+                .array(plain)
+                .nullish()
+                .transform((value) => value ?? []),
+        }),
+        z.object({ from: text(MAX_NAME_LENGTH), to: text(MAX_NAME_LENGTH) }),
+        z.unknown().transform(() => null),
+    ])
+    .nullish()
+    .transform((value) => value ?? null);
+export type AccessChangePreview = z.infer<typeof changePreview>;
+
+/** A change to the accesses an agent prepared (#798): the merchant applies or dismisses it. */
+const accessChangeSchema = z.object({
+    id,
+    kind: code(),
+    status: code(),
+    access: changeAccess,
+    from: changeAccess.nullable(),
+    plan: z
+        .object({ id, slug: plain.nullable(), name: text(MAX_NAME_LENGTH).nullable() })
+        .nullable(),
+    name: text(MAX_NAME_LENGTH).nullable(),
+    preview: changePreview,
+    reason: text(MAX_REASON_LENGTH).nullable(),
+    // Why it went STALE, as a code (`STALE_CODES`). Null otherwise, and from an older API.
+    staleCode: code().nullish().default(null),
+    preparedBy: z.object({ clientName: text(MAX_NAME_LENGTH), at: date }),
+    createdAt: date,
+    closedAt: date.nullable(),
+    // Where a PENDING change is reviewed and applied; null on any other.
+    reviewUrl: link.nullable(),
+});
+export type AccessChange = z.infer<typeof accessChangeSchema>;
+
+/** `GET /agent/access-changes`: this connection's PENDING and STALE changes, newest first. */
+export const agentAccessChangesSchema = z.array(accessChangeSchema);
+
+/** `POST /agent/access-changes`: the change just prepared, where it is applied, and the project. */
+export const preparedAccessChangeSchema = accessChangeSchema.extend({
+    reviewUrl: link,
+    nextStep: text(MAX_REASON_LENGTH),
+    project: projectEcho,
+});
+export type PreparedAccessChange = z.infer<typeof preparedAccessChangeSchema>;
 
 /** A webhook endpoint. Never its secret. */
 export const webhookEndpointSchema = z.object({

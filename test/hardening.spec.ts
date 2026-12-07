@@ -153,7 +153,7 @@ describe('hardening', () => {
 
     it('covers every tool the server has', () => {
         expect(EVERY.map((entry) => entry.tool)).toEqual(TOOLS.map((tool) => tool.name));
-        expect(EVERY).toHaveLength(24);
+        expect(EVERY).toHaveLength(30);
     });
 
     describe('text somebody else wrote, in every field of every answer', () => {
@@ -200,9 +200,9 @@ describe('hardening', () => {
                     const data = JSON.stringify(result.structuredContent);
                     if (data.includes('INJECTED x')) expect(data, where).toContain(TRUNCATED);
                     expect(unquoted(sentence(result)), where).not.toMatch(/INJECTED/);
-                    // prepare_plan names the project it was prepared in too, quoted and cut.
+                    // The prepare tools name the project they prepared in too, quoted and cut.
                     expect(sentence(result).length, where).toBeLessThan(
-                        entry.tool === 'prepare_plan' ? 1000 : 700,
+                        entry.tool.startsWith('prepare_') ? 1000 : 700,
                     );
                 }
             },
@@ -211,8 +211,9 @@ describe('hardening', () => {
     });
 
     describe('a value the API adds to one of its lists', () => {
-        // A plan that is not PENDING is refused by prepare_plan on purpose: see its own tests.
-        const drifting = CASES.filter((entry) => entry.tool !== 'prepare_plan');
+        // A plan that is not PENDING, an offer that is not PREPARED, are refused on purpose:
+        // see their own tests.
+        const drifting = CASES.filter((entry) => !entry.tool.startsWith('prepare_'));
 
         it.each(drifting)(
             '$tool still answers, returns the value as data and keeps it out of its sentence',
