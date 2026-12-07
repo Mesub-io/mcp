@@ -145,8 +145,8 @@ function offerAdvice(refusal: Refused): string | undefined {
     if (code === 'offer_cap_reached') {
         return (
             'Nothing was prepared. The project holds all the offers its tier carries, prepared ' +
-            'ones included: relay the message. The merchant archives one or moves the project ' +
-            'up, in the dashboard; no tool here does either.'
+            'ones included: relay the message. The merchant archives one, deletes a prepared ' +
+            'one, or moves the project up, in the dashboard; no tool here does any of it.'
         );
     }
     if (code === 'offer_name_taken') {
