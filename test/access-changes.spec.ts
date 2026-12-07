@@ -199,7 +199,32 @@ describe('access changes', () => {
             expect(sentence(out)).toMatch(
                 /take the plan "pro-yearly" out of the access "pro"\. Once applied, its 7 subscribers keep 1 slug and lose 2\./,
             );
-            expect((out.structuredContent as Data).change.preview).toEqual(takenOut.preview);
+            // An older API names no buyers.
+            expect((out.structuredContent as Data).change.preview).toEqual({
+                ...takenOut.preview,
+                buyers: null,
+                buyers_keep: [],
+                buyers_lose: [],
+            });
+
+            api.answer(201, {
+                ...takenOut,
+                preview: {
+                    ...takenOut.preview,
+                    buyers: 2,
+                    buyersKeep: ['pro'],
+                    buyersLose: ['pro-yearly'],
+                },
+            });
+            const withBuyers = await prepare(TAKE_OUT);
+            expect(sentence(withBuyers)).toMatch(
+                /lose 2; the access's 2 buyers keep it, its offers staying\./,
+            );
+            expect((withBuyers.structuredContent as Data).change.preview).toMatchObject({
+                buyers: 2,
+                buyers_keep: ['pro'],
+                buyers_lose: ['pro-yearly'],
+            });
 
             api.answer(201, renamed);
             const rename = await prepare(RENAME);

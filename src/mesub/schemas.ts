@@ -976,7 +976,21 @@ const mergeSide = z.object({ subscribers: count, buyers: count, gains: z.array(p
 const changePreview = z
     .union([
         z.object({ aliases: z.array(plain), from: mergeSide, into: mergeSide }),
-        z.object({ subscribers: count, keeps: z.array(plain), loses: z.array(plain) }),
+        z.object({
+            subscribers: count,
+            keeps: z.array(plain),
+            loses: z.array(plain),
+            // The access's buyers, who keep it through its offers (backend #860). Absent from an older API.
+            buyers: count.nullish().transform((value) => value ?? null),
+            buyersKeep: z
+                .array(plain)
+                .nullish()
+                .transform((value) => value ?? []),
+            buyersLose: z
+                .array(plain)
+                .nullish()
+                .transform((value) => value ?? []),
+        }),
         z.object({ from: text(MAX_NAME_LENGTH), to: text(MAX_NAME_LENGTH) }),
         z.unknown().transform(() => null),
     ])

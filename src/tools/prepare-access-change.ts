@@ -45,7 +45,10 @@ function said(change: PreparedAccessChange): string {
         const who =
             preview !== null && 'keeps' in preview
                 ? `. Once applied, its ${plural(preview.subscribers, 'subscriber')} keep ` +
-                  `${plural(preview.keeps.length, 'slug')} and lose ${preview.loses.length}`
+                  `${plural(preview.keeps.length, 'slug')} and lose ${preview.loses.length}` +
+                  (preview.buyers
+                      ? `; the access's ${plural(preview.buyers, 'buyer')} keep it, its offers staying`
+                      : '')
                 : '';
         return `take the plan ${quoted(plan)} out of the access ${access}${who}`;
     }

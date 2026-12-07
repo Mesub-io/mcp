@@ -62,10 +62,7 @@ export const listAccesses = defineTool({
                         fixed_reason: z
                             .string()
                             .nullable()
-                            .describe(
-                                '`gives_slug`: the access wears its slug. `buyers_hold_slug`: ' +
-                                    'buyers hold the access under it.',
-                            ),
+                            .describe('`gives_slug`: the access wears its slug.'),
                     }),
                 ),
                 offers: z.array(
