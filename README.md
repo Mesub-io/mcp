@@ -274,7 +274,7 @@ Every header below is believed only because one proxy writes it over whatever th
 
 ## Deploy
 
-Dev runs on a server of ours that pulls `ghcr.io/mesub-io/mcp:dev` itself: every push to `main` builds that image once the checks pass (job `image-dev`), and nothing in CI reaches the server. Job `verify-dev` then waits up to 10 minutes for dev's `GET /health` to answer that commit as its `release`, and fails if it never does: a server that stopped updating shows red here.
+There is no permanent dev environment (since 2026-12-14): run it locally when needed.
 
 Production, `mesub-mcp-prod` in its own Fly org, is `fly.prod.toml` (`mcp.mesub.io`, the production API). A version ships in three acts: push a `v*` tag (the checks run, nothing deploys), run **CI** → **Run workflow** on that tag, then approve the `prod` environment, which takes `v*` tags only and holds its token (job `deploy-prod`).
 
