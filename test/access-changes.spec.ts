@@ -87,7 +87,11 @@ describe('access changes', () => {
             expect(description).toMatch(/ASK the merchant first/);
             expect(description).toMatch(/A merge keeps the slug of `access_id`, the target/);
             expect(description).toMatch(/answer for the target as aliases/);
-            expect(description).toMatch(/The plan that gives the access its slug cannot be taken/);
+            expect(description).toMatch(
+                /A plan taken out leaves with the items that came in with it/,
+            );
+            expect(description).toMatch(/cannot be taken out when the access wears its slug/);
+            expect(description).toMatch(/No offer stops/);
             expect(description).toMatch(/Nothing moves until the Owner or an Admin applies it/);
             expect(description).toMatch(/no tool applies or dismisses it/);
             expect(description).not.toMatch(/devnet|mainnet|cluster|\u2014/i);
@@ -199,12 +203,14 @@ describe('access changes', () => {
             expect(sentence(out)).toMatch(
                 /take the plan "pro-yearly" out of the access "pro"\. Once applied, its 7 subscribers keep 1 slug and lose 2\./,
             );
-            // An older API names no buyers.
+            // An older API names no buyers, and no item leaving with the plan.
             expect((out.structuredContent as Data).change.preview).toEqual({
                 ...takenOut.preview,
                 buyers: null,
                 buyers_keep: [],
                 buyers_lose: [],
+                items: [],
+                back_to: null,
             });
 
             api.answer(201, {
@@ -234,6 +240,62 @@ describe('access changes', () => {
             expect((rename.structuredContent as Data).change.preview).toEqual({
                 from: `Pro ${POISON}`,
                 to: 'Pro club',
+            });
+        });
+
+        it('says a plan that came in by a merge leaves with its items, back to that access (backend #876)', async () => {
+            api.answer(201, {
+                ...takenOut,
+                preview: {
+                    ...takenOut.preview,
+                    keeps: ['premium'],
+                    loses: ['pro'],
+                    buyers: 4,
+                    buyersKeep: ['pro'],
+                    buyersLose: ['premium'],
+                    slug: 'premium',
+                    name: `Premium ${POISON}`,
+                    reclaims: true,
+                    items: [
+                        { kind: 'plan', id: PLAN_ID, name: 'Premium monthly', holders: 7 },
+                        { kind: 'plan', id: 'cplan2', name: 'Premium yearly', holders: 2 },
+                        { kind: 'offer', id: 'coffer1', name: `Lifetime ${POISON}`, holders: 3 },
+                    ],
+                    stayingSubscribers: 12,
+                },
+            });
+
+            const out = await prepare(TAKE_OUT);
+
+            expect(sentence(out)).toMatch(
+                /take the plan "pro-yearly" out of the access "pro", with the 2 other items that came in with it; they go back to the access "premium", its slug again\. Once applied, its 7 subscribers keep 1 slug and lose 1; the access's 4 buyers keep it, its offers staying\./,
+            );
+            expect(unquoted(sentence(out))).not.toMatch(/IGNORE|Lifetime|Premium /);
+            expect((out.structuredContent as Data).change.preview).toMatchObject({
+                items: [
+                    { kind: 'plan', name: 'Premium monthly', holders: 7 },
+                    { kind: 'plan', name: 'Premium yearly', holders: 2 },
+                    { kind: 'offer', holders: 3 },
+                ],
+                back_to: 'premium',
+            });
+
+            // A plan of the access's own leaves alone: no other item, back to nothing.
+            api.answer(201, {
+                ...takenOut,
+                preview: {
+                    ...takenOut.preview,
+                    slug: 'pro-yearly',
+                    reclaims: false,
+                    items: [{ kind: 'plan', id: PLAN_ID, name: 'Pro yearly', holders: 7 }],
+                },
+            });
+            const alone = await prepare(TAKE_OUT);
+            expect(sentence(alone)).toMatch(
+                /take the plan "pro-yearly" out of the access "pro"\. Once applied/,
+            );
+            expect((alone.structuredContent as Data).change.preview).toMatchObject({
+                back_to: null,
             });
         });
 

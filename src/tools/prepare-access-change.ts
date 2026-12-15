@@ -41,16 +41,25 @@ function said(change: PreparedAccessChange): string {
     }
     if (change.kind === 'take_out' && change.plan !== null) {
         const plan = change.plan.slug ?? change.plan.name ?? change.plan.id;
-        const preview = change.preview;
+        const preview =
+            change.preview !== null && 'keeps' in change.preview ? change.preview : null;
+        // Since backend #876 the plan leaves with the items that came in with it.
+        const others = preview === null ? 0 : Math.max(preview.items.length - 1, 0);
+        const linked =
+            others > 0 ? `, with the ${plural(others, 'other item')} that came in with it` : '';
+        const back =
+            preview?.reclaims && preview.slug !== null
+                ? `; they go back to the access ${quoted(preview.slug)}, its slug again`
+                : '';
         const who =
-            preview !== null && 'keeps' in preview
+            preview !== null
                 ? `. Once applied, its ${plural(preview.subscribers, 'subscriber')} keep ` +
                   `${plural(preview.keeps.length, 'slug')} and lose ${preview.loses.length}` +
                   (preview.buyers
                       ? `; the access's ${plural(preview.buyers, 'buyer')} keep it, its offers staying`
                       : '')
                 : '';
-        return `take the plan ${quoted(plan)} out of the access ${access}${who}`;
+        return `take the plan ${quoted(plan)} out of the access ${access}${linked}${back}${who}`;
     }
     return `rename the access ${access} to ${quoted(change.name ?? '')}; its slug stays`;
 }
@@ -65,9 +74,13 @@ export const prepareAccessChange = defineTool({
         'merchant first, saying what the change does, and prepare it only on their yes. A ' +
         'merge keeps the slug of `access_id`, the target: `from_access_id` leaves the list ' +
         'and its slug and aliases answer for the target as aliases, so its customers gain ' +
-        "the target's slug. A plan taken out keeps its own slug and its subscribers lose the " +
-        "access's; its buyers keep the access, losing only the plan's slug, and no offer " +
-        'stops. The plan that gives the access its slug cannot be taken out (`fixed` in ' +
+        "the target's slug. A plan taken out leaves with the items that came in with it: one " +
+        'that came in by a merge goes back, with every plan and offer of that merge, to the ' +
+        "access it came from, which wears its slug again; one of the access's own leaves " +
+        "alone, with its own slug. Their holders keep that slug and lose the access's; the " +
+        "access's other customers keep it, losing only a slug that goes back. No offer stops. " +
+        'A plan cannot be taken out when the access wears its slug, or when it and its linked ' +
+        'items are all the access holds (`fixed` in ' +
         '`list_accesses`). A rename changes the name, never a slug. Nothing moves until the ' +
         'Owner or an Admin applies it from the link this returns; no tool applies or ' +
         'dismisses it. Give the merchant the link and repeat the change as the result states it.',

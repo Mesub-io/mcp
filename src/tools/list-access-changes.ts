@@ -50,7 +50,14 @@ export const accessChangeOutput = z.object({
                 // take_out: buyers keep the access through its offers.
                 buyers: z.number().nullable(),
                 buyers_keep: z.array(z.string()),
-                buyers_lose: z.array(z.string()).describe("The plan's slug."),
+                buyers_lose: z.array(z.string()),
+                items: z
+                    .array(z.object({ kind: z.string(), name: z.string(), holders: z.number() }))
+                    .describe('What leaves, the plan included.'),
+                back_to: z
+                    .string()
+                    .nullable()
+                    .describe('The slug of the merged access they go back to. Else null.'),
             }),
             z.object({ from: z.string(), to: z.string() }),
         ])
@@ -107,6 +114,7 @@ export function previewCut(change: AccessChange): boolean {
         preview.loses,
         preview.buyersKeep,
         preview.buyersLose,
+        preview.items,
     ];
     for (const side of [preview.from, preview.into]) {
         if (typeof side === 'object' && side !== null)
@@ -139,6 +147,10 @@ function previewOut(
             buyers: preview.buyers,
             buyers_keep: nested(preview.buyersKeep),
             buyers_lose: nested(preview.buyersLose),
+            items: preview.items
+                .slice(0, MAX_NESTED_ITEMS)
+                .map(({ kind, name, holders }) => ({ kind, name, holders })),
+            back_to: preview.reclaims ? preview.slug : null,
         };
     }
     return { from: preview.from, to: preview.to };

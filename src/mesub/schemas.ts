@@ -999,6 +999,18 @@ const changePreview = z
                 .array(plain)
                 .nullish()
                 .transform((value) => value ?? []),
+            // Since backend #876 the plan leaves with the items linked to it: every item that
+            // leaves, the plan included; `reclaims` when they go back to the access they came in
+            // with, `slug` its slug. Absent from an older API.
+            items: z
+                .array(z.object({ kind: code(), id, name: text(MAX_NAME_LENGTH), holders: count }))
+                .nullish()
+                .transform((value) => value ?? []),
+            reclaims: z
+                .boolean()
+                .nullish()
+                .transform((value) => value ?? null),
+            slug: plain.nullish().transform((value) => value ?? null),
         }),
         z.object({ from: text(MAX_NAME_LENGTH), to: text(MAX_NAME_LENGTH) }),
         z.unknown().transform(() => null),
