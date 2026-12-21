@@ -148,16 +148,21 @@ export const isFirstCharge = z
     .boolean()
     .describe('True: the first payment after a free trial, not a renewal.');
 
+/** The trial a subscription was signed for, beside `trial_ends_at`. */
+export const trialDays = z
+    .number()
+    .nullable()
+    .describe('Days of free trial it was signed for, said on PENDING too. Null: no trial.');
+
 /**
  * What a sentence says of a subscription that paid nothing because of its
- * free trial, empty for any other. One cancelled during the trial keeps its
- * access until the trial's end, where one that paid keeps it for its period.
+ * free trial, empty for any other. `paid` is a date only a payment sets: null
+ * when none landed, which a cancelled one says better than any other date.
  */
-export function trialInWords(answer: {
-    status: string;
-    access_until: string | null;
-    trial_ends_at?: string | null | undefined;
-}): string {
+export function trialInWords(
+    answer: { status: string; trial_ends_at?: string | null | undefined },
+    paid: string | null,
+): string {
     const status = answer.status.toLowerCase();
     if (status === 'trialing') {
         return (
@@ -165,11 +170,9 @@ export function trialInWords(answer: {
             'charged before `trial_ends_at`.'
         );
     }
-    const cut =
-        status === 'cancelled' &&
-        answer.access_until !== null &&
-        answer.access_until === answer.trial_ends_at;
-    return cut ? ' The subscription was cancelled during its free trial: it paid nothing.' : '';
+    return status === 'cancelled' && answer.trial_ends_at != null && paid === null
+        ? ' The subscription had a free trial and was cancelled before any payment: it paid nothing.'
+        : '';
 }
 
 /**
@@ -214,15 +217,16 @@ export const stopReason = (upper = false) => {
         .string()
         .nullable()
         .describe(
-            `Why Mesub stopped charging it, on ${word('stopped')} only. ` +
+            `Why Mesub stopped charging it, on ${word('stopped')}. ` +
                 `${word(STOP_REASONS[0])}: every retry of the missed payment failed; the ` +
                 'subscription stays open on Solana, and the subscriber can come back, or cancel ' +
                 `it and close it once the period ends. ${word(STOP_REASONS[1])}: on the Free ` +
                 `tier, the last day to pay the missed payment passed. ${word(STOP_REASONS[2])}: ` +
                 'the wallet closed for good the account that lets Mesub charge it; nobody can ' +
                 'charge it again, and the subscriber cannot come back on it, only close it. ' +
-                `${word(STOP_REASONS[3])}: the merchant stopped it. ` +
-                'Null on every other status, and on one stopped before Mesub recorded why. Any ' +
+                `${word(STOP_REASONS[3])}: the merchant stopped it, still said once the ` +
+                `subscriber cancels it (${word('cancelled')}). ` +
+                'Null otherwise, and on one stopped before Mesub recorded why. Any ' +
                 'other value is one Mesub added since: report it as it is.',
         );
 };
@@ -498,10 +502,7 @@ export const subscriptionRowOutput = z.object({
         'When access ends unless a charge renews it. Null while `has_access` is false.',
     ),
     trial_ends_at: trialEndsAt,
-    trial_days: z
-        .number()
-        .nullable()
-        .describe('Days of free trial it was signed for, said on PENDING too. Null: no trial.'),
+    trial_days: trialDays,
     blocked_since: blockedSince('`status`', '`due_at`'),
     blocked_reason: blockedReason,
     cancelled_at: nullableDate,

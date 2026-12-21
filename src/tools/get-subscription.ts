@@ -43,7 +43,7 @@ export const getSubscription = defineTool({
             text:
                 `The subscription is ${known(subscription.status, SUBSCRIPTION_STATUSES)}, with ` +
                 `${plural(subscription.failed_pulls, 'failed charge')} on the current period.` +
-                `${trialInWords(subscription)}${blockInWords(subscription)} ` +
+                `${trialInWords(subscription, subscription.last_paid_at)}${blockInWords(subscription)} ` +
                 `${plural(subscription.attempts.length, 'charge')} returned` +
                 (subscription.attempts_truncated ? ', older ones left out. ' : '. ') +
                 DATA_NOTICE,

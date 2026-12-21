@@ -883,27 +883,74 @@ describe('the project tools, in detail', () => {
                 );
             });
 
-            it('says one cancelled during its trial paid nothing, whatever the payment status', async () => {
+            it('says one cancelled before any payment paid nothing, whenever its access ends', async () => {
+                const paidNothing =
+                    /The subscription had a free trial and was cancelled before any payment: it paid nothing\./;
+                // With the trial, before it (the plan ends first), and already over.
+                const planEnds = new Date(Date.parse(TRIAL_ENDS) - 86_400_000).toISOString();
+                for (const until of [TRIAL_ENDS, planEnds, null]) {
+                    api.answer(200, {
+                        ...answers.trialingAccessAnswer,
+                        status: 'cancelled',
+                        // As an API that looks at the state alone says it.
+                        payment_status: 'paid',
+                        access_until: until,
+                        next_charge_at: null,
+                    });
+                    const cut = sentence(await call('check_access', access));
+                    expect(cut, String(until)).toMatch(paidNothing);
+                    expect(cut, String(until)).not.toMatch(/payment paid/);
+
+                    api.answer(200, {
+                        ...answers.trialingSubscription,
+                        status: 'CANCELLED',
+                        accessUntil: until,
+                        dueAt: null,
+                    });
+                    expect(sentence(await call('get_subscription', id)), String(until)).toMatch(
+                        paidNothing,
+                    );
+                }
+            });
+
+            it('says in check_access the trial promised to one still waiting for its signature', async () => {
+                api.answer(200, {
+                    ...answers.trialingAccessAnswer,
+                    status: 'pending',
+                    access: false,
+                    access_until: null,
+                    trial_ends_at: null,
+                    next_charge_at: null,
+                });
+                expect((await data('check_access', access)).plans[0]).toMatchObject({
+                    status: 'pending',
+                    trial_days: 7,
+                    trial_ends_at: null,
+                });
+            });
+
+            it('keeps a stop by the merchant on one cancelled afterwards, and says it may', async () => {
                 api.answer(200, {
                     ...answers.trialingAccessAnswer,
                     status: 'cancelled',
-                    payment_status: 'paid',
-                    next_charge_at: null,
+                    stop_reason: 'merchant',
                 });
-                const cut = sentence(await call('check_access', access));
-                expect(cut).toMatch(
-                    /status cancelled\. The subscription was cancelled during its free trial: it paid nothing\./,
-                );
-                expect(cut).not.toMatch(/payment paid/);
-
-                api.answer(200, {
-                    ...answers.trialingSubscription,
-                    status: 'CANCELLED',
-                    dueAt: null,
+                expect((await data('check_access', access)).plans[0]).toMatchObject({
+                    status: 'cancelled',
+                    stop_reason: 'merchant',
                 });
-                expect(sentence(await call('get_subscription', id))).toMatch(
-                    /^The subscription is CANCELLED, .* cancelled during its free trial: it paid nothing\./,
-                );
+                const { tools } = await client.listTools();
+                for (const [name, status] of [
+                    ['check_access', 'cancelled'],
+                    ['get_subscription', 'CANCELLED'],
+                ]) {
+                    const schema = JSON.stringify(
+                        tools.find((tool) => tool.name === name)?.outputSchema,
+                    );
+                    expect(schema, name).toContain(
+                        `still said once the subscriber cancels it (${status})`,
+                    );
+                }
             });
 
             it('says nothing of a trial once a payment followed it', async () => {
@@ -913,6 +960,7 @@ describe('the project tools, in detail', () => {
                         ...answers.trialingAccessAnswer,
                         status,
                         payment_status: 'paid',
+                        current_period_end: after,
                         access_until: after,
                     });
                     const paid = await call('check_access', access);
@@ -1015,7 +1063,11 @@ describe('the project tools, in detail', () => {
                     trialDays: _signed,
                     ...subscription
                 } = answers.subscription;
-                const { trial_ends_at: _answer, ...answer } = answers.accessAnswer;
+                const {
+                    trial_ends_at: _answer,
+                    trial_days: _length,
+                    ...answer
+                } = answers.accessAnswer;
                 const served: [string, Data, unknown, (data: Data) => unknown][] = [
                     [
                         'list_subscriptions',

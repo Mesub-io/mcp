@@ -14,6 +14,7 @@ import {
     reason,
     reasonLabel,
     stopReason,
+    trialDays,
     trialEndsAt,
     trialInWords,
 } from './shapes.js';
@@ -80,6 +81,7 @@ const answerOutput = z.object({
                 '(`blocked_since`), access is never true past it.',
         ),
     trial_ends_at: trialEndsAt,
+    trial_days: trialDays,
     next_charge_at: z.string().nullable(),
     next_retry_at: z.string().nullable(),
     retry_deadline: z
@@ -201,7 +203,7 @@ export const checkAccess = defineTool({
 
         if (plan !== undefined) {
             const answer = await mesub.access({ ...customer, plan }, scope);
-            const trial = trialInWords(answer);
+            const trial = trialInWords(answer, answer.current_period_end);
             return {
                 data: {
                     plans: [answer],

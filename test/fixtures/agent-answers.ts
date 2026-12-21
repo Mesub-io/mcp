@@ -395,6 +395,7 @@ export const accessAnswer = {
     cancelled_at: null,
     access_until: LATER,
     trial_ends_at: null,
+    trial_days: null,
     next_charge_at: null,
     next_retry_at: LATER,
     retry_deadline: null,
@@ -438,6 +439,7 @@ export const trialingAccessAnswer = {
     current_period_end: null,
     access_until: TRIAL_ENDS,
     trial_ends_at: TRIAL_ENDS,
+    trial_days: 7,
     next_charge_at: TRIAL_ENDS,
     next_retry_at: null,
 };

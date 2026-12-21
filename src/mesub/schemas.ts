@@ -530,6 +530,7 @@ const subscriptionRowSchema = z.object({
     // INSUFFICIENT_BALANCE, APPROVAL_REVOKED or AUTHORITY_CLOSED.
     lateReason: code().nullable(),
     // On STOPPED: OUT_OF_RETRIES, RETRY_DEADLINE_PASSED, AUTHORITY_CLOSED or MERCHANT.
+    // MERCHANT stays on one the subscriber cancels afterwards.
     // Absent from an API older than it: null then.
     stopReason: code()
         .nullish()
@@ -657,6 +658,7 @@ const accessAnswerSchema = z.object({
     access_until: date.nullable(),
     // As `trialEndsAt` of a subscription: null from an API older than trials.
     trial_ends_at: date.nullish().default(null),
+    trial_days: count.nullish().default(null),
     next_charge_at: date.nullable(),
     next_retry_at: date.nullable(),
     retry_deadline: date.nullable(),
