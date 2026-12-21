@@ -69,8 +69,8 @@ export const prepareAccessChange = defineTool({
     title: 'Prepare a change to the accesses',
     description:
         'Prepare a change to what the project gives its customers, for the merchant to review ' +
-        'and apply in Accesses in the dashboard: merge one access into another, take a plan ' +
-        'out of an access, or rename an access. Take the ids from `list_accesses`. ASK the ' +
+        'and apply on the Access page in the dashboard: merge one access into another, take a ' +
+        'plan out of an access, or rename an access. Take the ids from `list_accesses`. ASK the ' +
         'merchant first, saying what the change does, and prepare it only on their yes. A ' +
         'merge keeps the slug of `access_id`, the target: `from_access_id` leaves the list ' +
         'and its slug and aliases answer for the target as aliases, so its customers gain ' +
@@ -156,7 +156,7 @@ export const prepareAccessChange = defineTool({
                 'prepared_access_change_mismatch',
                 `Mesub prepared a change that is not the one asked for: its ${differs.join(', its ')} ` +
                     'differ. Tell the merchant not to apply it and to dismiss it in the ' +
-                    'dashboard, under Accesses. Do not prepare it again before they have.',
+                    'dashboard, on the Access page. Do not prepare it again before they have.',
             );
         }
 

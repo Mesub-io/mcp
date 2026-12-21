@@ -142,7 +142,7 @@ What they have in common:
 
 ### Accesses
 
-`prepare_access_change` prepares a change to the accesses, which the merchant applies or dismisses in Accesses in the dashboard. Nothing moves until they apply it.
+`prepare_access_change` prepares a change to the accesses, which the merchant applies or dismisses on the Access page in the dashboard. Nothing moves until they apply it.
 
 - The agent asks the merchant first, and prepares one of three kinds, naming rows by the ids `list_accesses` returns: a merge of one access into another, a plan taken out of an access, or a rename.
 - A merge keeps the slug of the target (`access_id`). The access merged in leaves the list, and its slug and aliases answer for the target as aliases.

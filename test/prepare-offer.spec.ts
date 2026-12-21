@@ -100,7 +100,7 @@ describe('prepare_offer', () => {
             expect(plan).toMatch(/1 active offer and 30 paid purchases/);
             expect(plan).toMatch(/Dev holds 3 offers and 150 purchases/);
             expect(INSTRUCTIONS).toMatch(/also\s+wants to sell the plan once/);
-            expect(INSTRUCTIONS).toMatch(/Accesses in the dashboard/);
+            expect(INSTRUCTIONS).toMatch(/the Access page in the dashboard/);
         });
     });
 

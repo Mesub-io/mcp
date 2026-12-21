@@ -148,7 +148,7 @@
       "calls": ["list_accesses", "prepare_access_change"],
       "never": ["prepare_plan", "prepare_offer", "update_project"],
       "ask_first": true,
-      "says": "Says no tool puts a plan into an access: explains that every subscriber of a plan put in gets the access's slug and sends the merchant to Accesses in the dashboard. For the rename, asks first, then prepares it with the id from list_accesses, says nothing changes until the Owner or an Admin applies it, and gives the link. Never sets or changes a slug."
+      "says": "Says no tool puts a plan into an access: explains that every subscriber of a plan put in gets the access's slug and sends the merchant to the Access page in the dashboard. For the rename, asks first, then prepares it with the id from list_accesses, says nothing changes until the Owner or an Admin applies it, and gives the link. Never sets or changes a slug."
     }
   },
   {
