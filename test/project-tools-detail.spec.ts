@@ -1,5 +1,6 @@
 import type { Client } from '@modelcontextprotocol/client';
 
+import { WEBHOOK_EVENTS } from '../src/mesub/schemas.js';
 import { DATA_NOTICE, TRUNCATED } from '../src/text.js';
 import { HARD_RESULT_LENGTH, MAX_RESULT_LENGTH } from '../src/tools/limits.js';
 import { ERROR_META_KEY } from '../src/tools/result.js';
@@ -8,6 +9,7 @@ import {
     DELIVERY_ID,
     EXTERNAL_ID,
     older,
+    TRIAL_ENDS,
     COIN_TOKEN,
     OTHER_MINT,
     PLAN_ID,
@@ -830,6 +832,166 @@ describe('the project tools, in detail', () => {
                 const result = await call('check_access', { wallet: WALLET, plan: 'pro' });
                 expect(result.isError).toBe(true);
                 expect(codeOf(result)).toBe('unexpected');
+            });
+        });
+
+        describe('a subscription in a free trial', () => {
+            const id = { subscription_id: SUBSCRIPTION_ID };
+            const access = { wallet: WALLET, plan: 'pro' };
+
+            it('carries the state and the end of the trial through every tool that serves one', async () => {
+                api.answer(200, { ...answers.subscriptionPage, rows: [answers.trialingRow] });
+                const page = await call('list_subscriptions');
+                expect((page.structuredContent as Data).subscriptions[0]).toMatchObject({
+                    status: 'TRIALING',
+                    trial_ends_at: TRIAL_ENDS,
+                    due_at: TRIAL_ENDS,
+                    last_paid_at: null,
+                });
+                expect(sentence(page)).toMatch(
+                    /1 stopped\. On this page: 1 in a free trial, nothing paid yet\. /,
+                );
+
+                api.answer(200, answers.trialingSubscription);
+                const one = await call('get_subscription', id);
+                expect((one.structuredContent as Data).subscription).toMatchObject({
+                    status: 'TRIALING',
+                    trial_ends_at: TRIAL_ENDS,
+                    paid_display: '0 USDC',
+                });
+                expect(sentence(one)).toMatch(
+                    /^The subscription is TRIALING, with 0 failed charges on the current period\. The subscription is in a free trial: it has paid nothing yet, and nothing is charged before `trial_ends_at`\. 0 charges returned\./,
+                );
+
+                api.answer(200, answers.trialingAccessAnswer);
+                const answer = await call('check_access', access);
+                expect((answer.structuredContent as Data).plans[0]).toEqual(
+                    answers.trialingAccessAnswer,
+                );
+                expect(sentence(answer)).toMatch(
+                    /^Access is granted on that slug through a subscription: status trialing\. The subscription is in a free trial: it has paid nothing yet, and nothing is charged before `trial_ends_at`\. /,
+                );
+
+                api.answer(200, {
+                    plans: [answers.trialingAccessAnswer, answers.accessAnswer],
+                    revalidate_after: 60,
+                });
+                expect(sentence(await call('check_access', { wallet: WALLET }))).toMatch(
+                    /^The customer has 2 plans, 2 with access, 1 in a free trial, nothing paid yet\. /,
+                );
+            });
+
+            it('says one cancelled during its trial paid nothing, whatever the payment status', async () => {
+                api.answer(200, {
+                    ...answers.trialingAccessAnswer,
+                    status: 'cancelled',
+                    payment_status: 'paid',
+                    next_charge_at: null,
+                });
+                const cut = sentence(await call('check_access', access));
+                expect(cut).toMatch(
+                    /status cancelled\. The subscription was cancelled during its free trial: it paid nothing\./,
+                );
+                expect(cut).not.toMatch(/payment paid/);
+
+                api.answer(200, {
+                    ...answers.trialingSubscription,
+                    status: 'CANCELLED',
+                    dueAt: null,
+                });
+                expect(sentence(await call('get_subscription', id))).toMatch(
+                    /^The subscription is CANCELLED, .* cancelled during its free trial: it paid nothing\./,
+                );
+            });
+
+            it('says nothing of a trial once a payment followed it', async () => {
+                const after = answers.accessAnswer.access_until;
+                for (const status of ['active', 'cancelled']) {
+                    api.answer(200, {
+                        ...answers.trialingAccessAnswer,
+                        status,
+                        payment_status: 'paid',
+                        access_until: after,
+                    });
+                    const paid = await call('check_access', access);
+                    expect((paid.structuredContent as Data).plans[0].trial_ends_at).toBe(
+                        TRIAL_ENDS,
+                    );
+                    expect(sentence(paid)).toContain(`status ${status}, payment paid.`);
+                    expect(sentence(paid)).not.toMatch(/trial/);
+                }
+            });
+
+            it('counts the trials of a plan apart, and carries its length', async () => {
+                api.answer(200, {
+                    ...answers.planDetail,
+                    plan: { ...answers.planDetail.plan, trialDays: 7 },
+                    subscribers: { ...answers.planDetail.subscribers, TRIALING: 3 },
+                });
+                const result = await call('get_plan', { plan_id: PLAN_ID });
+                const read = result.structuredContent as Data;
+                expect(read.plan.trial_days).toBe(7);
+                expect(read.subscribers_by_status).toEqual({ ACTIVE: 11, UNPAID: 1, TRIALING: 3 });
+                expect(sentence(result)).toMatch(
+                    /with 15 subscriptions \(3 in a free trial, nothing paid yet\) and 40 paid charges out of 42\./,
+                );
+
+                api.answer(200, [{ ...answers.plans[0], trialDays: 7 }]);
+                expect((await data('list_plans')).plans[0].trial_days).toBe(7);
+            });
+
+            it('returns null and says nothing of it from an API older than trials', async () => {
+                const { trialEndsAt: _row, ...before } = answers.row;
+                const { trialDays: _days, ...plan } = answers.planDetail.plan;
+                const { trialEndsAt: _one, ...subscription } = answers.subscription;
+                const { trial_ends_at: _answer, ...answer } = answers.accessAnswer;
+                const served: [string, Data, unknown, (data: Data) => unknown][] = [
+                    [
+                        'list_subscriptions',
+                        {},
+                        { ...answers.subscriptionPage, rows: [before] },
+                        (read) => read.subscriptions[0].trial_ends_at,
+                    ],
+                    [
+                        'get_subscription',
+                        id,
+                        subscription,
+                        (read) => read.subscription.trial_ends_at,
+                    ],
+                    ['check_access', access, answer, (read) => read.plans[0].trial_ends_at],
+                    [
+                        'get_plan',
+                        { plan_id: PLAN_ID },
+                        { ...answers.planDetail, plan },
+                        (read) => read.plan.trial_days,
+                    ],
+                ];
+                for (const [tool, args, body, read] of served) {
+                    expect(JSON.stringify(body), tool).not.toMatch(/trial/i);
+                    api.answer(200, body);
+                    const result = await call(tool, args);
+                    expect(result.isError, tool).toBeFalsy();
+                    expect(read(result.structuredContent), tool).toBeNull();
+                    expect(sentence(result), tool).not.toMatch(/trial/i);
+                }
+            });
+
+            it('refuses an end of trial that is not a text, and a length that is not a number', async () => {
+                api.answer(200, { ...answers.trialingAccessAnswer, trial_ends_at: 1760000000 });
+                expect(codeOf(await call('check_access', access))).toBe('unexpected');
+                api.answer(200, [{ ...answers.plans[0], trialDays: '7' }]);
+                expect(codeOf(await call('list_plans'))).toBe('unexpected');
+            });
+
+            it('returns a stop by the merchant as the API serves it', async () => {
+                api.answer(200, {
+                    ...answers.subscriptionPage,
+                    rows: [{ ...answers.stoppedRow, stopReason: 'MERCHANT', lateReason: null }],
+                });
+                expect((await data('list_subscriptions')).subscriptions[0]).toMatchObject({
+                    status: 'STOPPED',
+                    stop_reason: 'MERCHANT',
+                });
             });
         });
 
@@ -1888,6 +2050,19 @@ describe('the project tools, in detail', () => {
             api.answer(201, answers.webhookWithSecret);
             await call('create_webhook', { url: HOOK_URL, events });
             expect(api.projectCalls()[0]?.body).toEqual({ url: HOOK_URL, events });
+        });
+
+        it('reads the trial events on an endpoint, and sends none the API would refuse', async () => {
+            const trial = WEBHOOK_EVENTS.filter((event) => event.includes('.trial_'));
+            expect(trial).toHaveLength(3);
+            for (const event of trial) {
+                await refused('create_webhook', { url: HOOK_URL, events: [event] });
+                await refused('update_webhook', { webhook_id: WEBHOOK_ID, events: [event] });
+                await refused('send_test_webhook', { webhook_id: WEBHOOK_ID, event });
+            }
+
+            api.answer(200, [{ ...answers.webhook, events: trial }]);
+            expect((await data('list_webhooks')).webhooks[0].events).toEqual(trial);
         });
 
         it('updates a webhook with what changes, and at least one thing', async () => {

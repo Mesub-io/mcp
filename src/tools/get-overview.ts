@@ -120,8 +120,10 @@ export const getOverview = defineTool({
                     retry_to_come: z.number(),
                     recovered: z.number(),
                     not_collected: z.number(),
-                    new_subs: z.number(),
-                    cancelled: z.number(),
+                    new_subs: z.number().describe('Free trials included: not all paid.'),
+                    cancelled: z
+                        .number()
+                        .describe('Free trials included: those paid nothing, no revenue is lost.'),
                 }),
             ),
             activity: z.array(z.object({ day: z.string(), pulls: z.number() })),
@@ -133,16 +135,19 @@ export const getOverview = defineTool({
                 .nullable()
                 .describe('One-time sales paid in the window, and before it. Null: not said.'),
             cards: z.object({
-                active_subscriptions: z.number(),
+                active_subscriptions: z.number().describe('TRIALING ones are not in it.'),
                 renewal_rate: z.number().nullable().describe('Percent. Null: nothing was due.'),
                 expected_usd: z
                     .string()
-                    .describe('What the charged subscriptions bring over a window this long.'),
+                    .describe(
+                        'What the charged subscriptions bring over a window this long. ' +
+                            'TRIALING ones are not in it.',
+                    ),
                 upcoming: z.object({ count: z.number(), amount_usd: z.string() }),
                 late: z
                     .number()
                     .describe('Subscriptions with a payment missed, a retry still possible.'),
-                stopped: z.number().describe('Subscriptions out of retries, no longer charged.'),
+                stopped: z.number().describe('Subscriptions Mesub no longer charges.'),
             }),
             next_up: z
                 .array(

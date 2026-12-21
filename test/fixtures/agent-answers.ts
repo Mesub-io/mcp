@@ -112,6 +112,7 @@ export const plan = {
     symbol: 'USDC',
     decimals: 6,
     periodHours: 720,
+    trialDays: null,
     endsAt: null,
     retryAttempts: 3,
     retryDelayMinutes: 60,
@@ -266,6 +267,7 @@ export const row = {
     closableFrom: null,
     hasAccess: true,
     accessUntil: LATER,
+    trialEndsAt: null,
     cancelledAt: null,
     parkedAt: null,
     dueAt: LATER,
@@ -391,11 +393,53 @@ export const accessAnswer = {
     current_period_end: LATER,
     cancelled_at: null,
     access_until: LATER,
+    trial_ends_at: null,
     next_charge_at: null,
     next_retry_at: LATER,
     retry_deadline: null,
     revalidate_after: 60,
 };
+
+const DAY_MS = 86_400_000;
+/** In a free trial: signed two days ago, first charged in five. */
+export const TRIAL_ENDS = new Date(Date.now() + 5 * DAY_MS).toISOString();
+const TRIAL_STARTED = new Date(Date.now() - 2 * DAY_MS).toISOString();
+export const trialingRow = {
+    ...row,
+    status: 'TRIALING',
+    lateReason: null,
+    accessUntil: TRIAL_ENDS,
+    trialEndsAt: TRIAL_ENDS,
+    dueAt: TRIAL_ENDS,
+    failedPulls: 0,
+    retryAvailableAt: null,
+    lastPaidAt: null,
+    confirmedAt: TRIAL_STARTED,
+};
+/** Its detail: nothing paid, no charge ran. */
+export const trialingSubscription = {
+    ...subscription,
+    ...trialingRow,
+    paid: '0',
+    paidUsd: null,
+    attempts: [],
+    firstSubscribedAt: TRIAL_STARTED,
+    earlier: [],
+};
+export const trialingAccessAnswer = {
+    ...accessAnswer,
+    status: 'trialing',
+    late_reason: null,
+    payment_status: 'none',
+    subscribed_since: TRIAL_STARTED,
+    first_subscribed_at: TRIAL_STARTED,
+    current_period_end: null,
+    access_until: TRIAL_ENDS,
+    trial_ends_at: TRIAL_ENDS,
+    next_charge_at: TRIAL_ENDS,
+    next_retry_at: null,
+};
+
 /** The same customer, paid up, with charges blocked by the plan's own setup. */
 export const blockedAccessAnswer = {
     ...accessAnswer,

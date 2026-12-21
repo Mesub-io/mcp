@@ -53,6 +53,7 @@ export type AgentWhoami = z.infer<typeof agentWhoamiSchema>;
 export const PLAN_STATUSES = ['PENDING', 'ACTIVE', 'SUNSET', 'FAILED', 'CLOSED'] as const;
 export const SUBSCRIPTION_STATUSES = [
     'PENDING',
+    'TRIALING',
     'ACTIVE',
     'CANCELLED',
     'UNPAID',
@@ -76,6 +77,7 @@ export const SUBSCRIPTION_BUCKETS = [
 ] as const;
 export const ACCESS_STATUSES = [
     'pending',
+    'trialing',
     'active',
     'cancelled',
     'unpaid',
@@ -116,13 +118,15 @@ export const STOP_REASONS = [
     'out_of_retries',
     'retry_deadline_passed',
     'authority_closed',
+    'merchant',
 ] as const;
 export const UPCOMING_KINDS = ['charge', 'retry', 'ends'] as const;
 export const DELIVERY_STATUSES = ['PENDING', 'DELIVERED', 'FAILED'] as const;
 export const EVENT_GROUPS = ['all', 'payments', 'subscribers', 'account'] as const;
 export const EVENT_BUCKETS = ['day', 'week', 'month'] as const;
 export const OVERVIEW_DAYS = [7, 30, 90] as const;
-export const WEBHOOK_EVENTS = [
+/** The events an agent may give an endpoint: those the Mesub API takes, which refuses any other. */
+export const ENDPOINT_EVENTS = [
     'subscription.created',
     'subscription.renewal_upcoming',
     'subscription.renewed',
@@ -137,6 +141,16 @@ export const WEBHOOK_EVENTS = [
     'subscription.paused',
     'subscription.unpaused',
     'purchase.paid',
+] as const;
+/**
+ * The events this server knows when it reads one. The trial ones join
+ * ENDPOINT_EVENTS once the Mesub API sends them, not before.
+ */
+export const WEBHOOK_EVENTS = [
+    ...ENDPOINT_EVENTS,
+    'subscription.trial_ending',
+    'subscription.trial_converted',
+    'subscription.trial_not_converted',
 ] as const;
 export const OFFER_STATUSES = ['PREPARED', 'ACTIVE', 'STOPPED', 'ARCHIVED'] as const;
 /** What grants a customer access: a subscription, or a paid one-time purchase. */
@@ -393,6 +407,8 @@ export const agentPlanSchema = z.object({
     symbol: z.string().max(20).nullable(),
     decimals,
     periodHours: z.number(),
+    // The free trial of a new subscriber. Null without one, and from an API older than trials.
+    trialDays: count.nullish().default(null),
     endsAt: date.nullable(),
     retryAttempts: count.nullable(),
     retryDelayMinutes: count.nullable(),
@@ -499,7 +515,7 @@ const subscriptionRowSchema = z.object({
     endReason: code().nullable(),
     // INSUFFICIENT_BALANCE, APPROVAL_REVOKED or AUTHORITY_CLOSED.
     lateReason: code().nullable(),
-    // On STOPPED: OUT_OF_RETRIES, RETRY_DEADLINE_PASSED or AUTHORITY_CLOSED.
+    // On STOPPED: OUT_OF_RETRIES, RETRY_DEADLINE_PASSED, AUTHORITY_CLOSED or MERCHANT.
     // Absent from an API older than it: null then.
     stopReason: code()
         .nullish()
@@ -513,6 +529,8 @@ const subscriptionRowSchema = z.object({
     closableFrom: date.nullish().transform((value) => value ?? null),
     hasAccess: z.boolean(),
     accessUntil: date.nullable(),
+    // Kept once the trial is over. Null without one, and from an API older than trials.
+    trialEndsAt: date.nullish().default(null),
     // As `/agent/access` says a block. Absent from an API older than it: null then.
     blockedSince: date.nullish().transform((value) => value ?? null),
     blockedReason: code()
@@ -619,6 +637,8 @@ const accessAnswerSchema = z.object({
     current_period_end: date.nullable(),
     cancelled_at: date.nullable(),
     access_until: date.nullable(),
+    // As `trialEndsAt` of a subscription: null from an API older than trials.
+    trial_ends_at: date.nullish().default(null),
     next_charge_at: date.nullable(),
     next_retry_at: date.nullable(),
     retry_deadline: date.nullable(),

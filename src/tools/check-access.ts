@@ -14,6 +14,8 @@ import {
     reason,
     reasonLabel,
     stopReason,
+    trialEndsAt,
+    trialInWords,
 } from './shapes.js';
 import { defineTool } from './tool.js';
 
@@ -39,7 +41,12 @@ const answerOutput = z.object({
                 "Null without access. The other fields stay the subscription's, `status` " +
                 '`none` when there is none.',
         ),
-    status: z.string().describe('`none`: the customer has no subscription to the plan.'),
+    status: z
+        .string()
+        .describe(
+            '`none`: the customer has no subscription to the plan. `trialing`: in a free ' +
+                'trial, nothing paid yet.',
+        ),
     paused: z.boolean(),
     end_reason: endReason(),
     late_reason: z
@@ -52,7 +59,9 @@ const answerOutput = z.object({
     stop_reason: stopReason(),
     closable,
     closable_from: closableFrom,
-    payment_status: z.string().describe('`paid`, `late` or `none`.'),
+    payment_status: z
+        .string()
+        .describe('`paid`, `late` or `none`: nothing due, as in a free trial.'),
     blocked_since: blockedSince(
         '`status` nor `payment_status`',
         '`next_charge_at`, or `next_retry_at`',
@@ -70,6 +79,7 @@ const answerOutput = z.object({
                 'on a lifetime purchase, which never ends. On a pass, the end of the passes, stacked. Under a block ' +
                 '(`blocked_since`), access is never true past it.',
         ),
+    trial_ends_at: trialEndsAt,
     next_charge_at: z.string().nullable(),
     next_retry_at: z.string().nullable(),
     retry_deadline: z
@@ -120,7 +130,7 @@ export const checkAccess = defineTool({
         'subscriber can now close it on Solana to get its deposit back. An answer with ' +
         "`blocked_since` set is a charge blocked by the plan's setup or by Mesub, not a late " +
         'subscriber: `blocked_reason` says what to fix. States are lower case here ' +
-        '(`unpaid`), upper case in the other tools (`UNPAID`). Charge amounts are raw, in ' +
+        '(`trialing`, `unpaid`), upper case in the other tools (`UNPAID`). Charge amounts are raw, in ' +
         "the token's smallest unit: quote prices from `get_subscription` or `get_plan`. To " +
         'browse subscribers use `list_subscriptions`. Changes nothing.',
     inputSchema: z
@@ -191,6 +201,7 @@ export const checkAccess = defineTool({
 
         if (plan !== undefined) {
             const answer = await mesub.access({ ...customer, plan }, scope);
+            const trial = trialInWords(answer);
             return {
                 data: {
                     plans: [answer],
@@ -203,15 +214,19 @@ export const checkAccess = defineTool({
                         ? ''
                         : ` through a ${known(answer.source, ACCESS_SOURCES)}`) +
                     ': status ' +
-                    `${known(answer.status, ACCESS_STATUSES)}, payment ` +
-                    `${known(answer.payment_status, PAYMENT_STATUSES)}` +
-                    `${answer.paused ? ', paused' : ''}.${blockInWords(answer)} ${DATA_NOTICE}`,
+                    known(answer.status, ACCESS_STATUSES) +
+                    // A trial says of itself that nothing was paid.
+                    (trial === ''
+                        ? `, payment ${known(answer.payment_status, PAYMENT_STATUSES)}`
+                        : '') +
+                    `${answer.paused ? ', paused' : ''}.${trial}${blockInWords(answer)} ${DATA_NOTICE}`,
             };
         }
 
         const list = await mesub.accessList(customer, scope);
         const { kept, truncated } = capped(list.plans, MAX_LIST_ITEMS);
         const blocked = list.plans.filter((answer) => answer.blocked_since !== null).length;
+        const trials = list.plans.filter((answer) => answer.status === 'trialing').length;
         return {
             data: { plans: kept, truncated, revalidate_after: list.revalidate_after },
             text:
@@ -219,6 +234,7 @@ export const checkAccess = defineTool({
                     ? 'This customer has no subscription to any plan of the project: no access.'
                     : `The customer has ${plural(list.plans.length, 'plan')}, ` +
                       `${list.plans.filter((answer) => answer.access).length} with access` +
+                      `${trials === 0 ? '' : `, ${trials} in a free trial, nothing paid yet`}` +
                       `${blocked === 0 ? '' : `, ${blocked} with charges blocked`}. ` +
                       DATA_NOTICE,
         };

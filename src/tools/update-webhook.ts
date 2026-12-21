@@ -33,7 +33,8 @@ export const updateWebhook = defineTool({
                     'unchanged. `subscription.access_granted` and `subscription.access_revoked` ' +
                     'say whether a customer has access; `subscription.paused` / ' +
                     '`subscription.unpaused` tell a seat parked over the tier cap or brought ' +
-                    'back.',
+                    'back. An event the endpoint has and this tool refuses would be lost: the ' +
+                    'merchant then changes the list in the dashboard.',
             ).optional(),
             enabled: z
                 .boolean()

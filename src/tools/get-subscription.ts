@@ -3,7 +3,7 @@ import * as z from 'zod';
 import { SUBSCRIPTION_STATUSES } from '../mesub/schemas.js';
 import { DATA_NOTICE, known, plural } from '../text.js';
 import { idInput, projectInput } from './inputs.js';
-import { blockInWords, subscriptionOut, subscriptionOutput } from './shapes.js';
+import { blockInWords, subscriptionOut, subscriptionOutput, trialInWords } from './shapes.js';
 import { defineTool } from './tool.js';
 
 export const getSubscription = defineTool({
@@ -17,7 +17,8 @@ export const getSubscription = defineTool({
         '`retry_charge`. With `blocked_since` set, its charges are blocked by the ' +
         "plan's setup or by Mesub, not by a late subscriber: `blocked_reason` says what " +
         'to fix. A stopped one says why in `stop_reason`, an ended one in `end_reason`, and ' +
-        '`closable` says whether its subscriber can close it now. Take the id from ' +
+        '`closable` says whether its subscriber can close it now. A TRIALING one has paid ' +
+        'nothing yet: see `trial_ends_at`. Take the id from ' +
         '`list_subscriptions` or `check_access`. It reads the ' +
         "merchant's side: it cannot cancel, resume or change a subscription, which only " +
         'the subscriber can. Every amount comes with a display value: quote that one. ' +
@@ -42,7 +43,7 @@ export const getSubscription = defineTool({
             text:
                 `The subscription is ${known(subscription.status, SUBSCRIPTION_STATUSES)}, with ` +
                 `${plural(subscription.failed_pulls, 'failed charge')} on the current period.` +
-                `${blockInWords(subscription)} ` +
+                `${trialInWords(subscription)}${blockInWords(subscription)} ` +
                 `${plural(subscription.attempts.length, 'charge')} returned` +
                 (subscription.attempts_truncated ? ', older ones left out. ' : '. ') +
                 DATA_NOTICE,

@@ -51,7 +51,10 @@ export const getPlan = defineTool({
             ),
         monthly: z
             .string()
-            .describe('What the plan brings a month, in the smallest unit of the mint.'),
+            .describe(
+                'What the plan brings a month, in the smallest unit of the mint. TRIALING ones ' +
+                    'bring nothing yet.',
+            ),
         monthly_display: z.string(),
         monthly_usd: z.string().nullable(),
         collected: z
@@ -109,6 +112,7 @@ export const getPlan = defineTool({
         const shown = (amount: string) => displayAmount(amount, plan.decimals, plan);
         const attempts = capped(detail.attempts, MAX_NESTED_ITEMS).kept;
         const subscribers = Object.values(detail.subscribers).reduce((sum, n) => sum + n, 0);
+        const trials = detail.subscribers.TRIALING ?? 0;
 
         return {
             data: {
@@ -143,7 +147,9 @@ export const getPlan = defineTool({
                 })),
             },
             text:
-                `The plan is ${planState(plan.status, PLAN_STATUSES)}, with ${plural(subscribers, 'subscription')} and ` +
+                `The plan is ${planState(plan.status, PLAN_STATUSES)}, with ${plural(subscribers, 'subscription')}` +
+                (trials === 0 ? '' : ` (${trials} in a free trial, nothing paid yet)`) +
+                ' and ' +
                 `${plural(detail.outcomes.PAID ?? 0, 'paid charge')} out of ` +
                 `${Object.values(detail.outcomes).reduce((sum, n) => sum + n, 0)}. ` +
                 // The address stands alone, so that nothing after it is read as part of it.

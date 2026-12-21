@@ -134,6 +134,39 @@ export function blockInWords(answer: {
     return ` Its charges are blocked (${cause}), not by the subscriber: see \`blocked_reason\`.`;
 }
 
+/** When the free trial ends, wherever a subscription is served. */
+export const trialEndsAt = z
+    .string()
+    .nullable()
+    .describe(
+        'When its free trial ends, or ended: nothing is charged before, and a date here never ' +
+            'means it paid. Null: no trial.',
+    );
+
+/**
+ * What a sentence says of a subscription that paid nothing because of its
+ * free trial, empty for any other. One cancelled during the trial keeps its
+ * access until the trial's end, where one that paid keeps it for its period.
+ */
+export function trialInWords(answer: {
+    status: string;
+    access_until: string | null;
+    trial_ends_at?: string | null | undefined;
+}): string {
+    const status = answer.status.toLowerCase();
+    if (status === 'trialing') {
+        return (
+            ' The subscription is in a free trial: it has paid nothing yet, and nothing is ' +
+            'charged before `trial_ends_at`.'
+        );
+    }
+    const cut =
+        status === 'cancelled' &&
+        answer.access_until !== null &&
+        answer.access_until === answer.trial_ends_at;
+    return cut ? ' The subscription was cancelled during its free trial: it paid nothing.' : '';
+}
+
 /**
  * The merchant's own id for the customer, wherever a subscription is served.
  * Never the customer's email: no tool returns one.
@@ -183,6 +216,7 @@ export const stopReason = (upper = false) => {
                 `tier, the last day to pay the missed payment passed. ${word(STOP_REASONS[2])}: ` +
                 'the wallet closed for good the account that lets Mesub charge it; nobody can ' +
                 'charge it again, and the subscriber cannot come back on it, only close it. ' +
+                `${word(STOP_REASONS[3])}: the merchant stopped it. ` +
                 'Null on every other status, and on one stopped before Mesub recorded why. Any ' +
                 'other value is one Mesub added since: report it as it is.',
         );
@@ -336,6 +370,10 @@ export const planOutput = z.object({
     period_display: z
         .string()
         .describe('The period in words, such as "every month (30 days)". Quote this one.'),
+    trial_days: z
+        .number()
+        .nullable()
+        .describe('Days a new subscriber has free before the first charge. Null: no trial.'),
     ends_at: nullableDate.describe(
         'Null: no end date. Else nobody has access after it, and subscriptions end there. ' +
             'An instant to the second, not a day.',
@@ -438,7 +476,7 @@ export const subscriptionRowOutput = z.object({
     external_id: externalId,
     plan_id: z.string(),
     plan_name: text.nullable(),
-    status: state(SUBSCRIPTION_STATUSES),
+    status: state(SUBSCRIPTION_STATUSES, 'TRIALING: in a free trial, nothing paid yet.'),
     end_reason: endReason(true),
     late_reason: z
         .string()
@@ -454,6 +492,7 @@ export const subscriptionRowOutput = z.object({
     access_until: nullableDate.describe(
         'When access ends unless a charge renews it. Null while `has_access` is false.',
     ),
+    trial_ends_at: trialEndsAt,
     blocked_since: blockedSince('`status`', '`due_at`'),
     blocked_reason: blockedReason,
     cancelled_at: nullableDate,
@@ -473,7 +512,7 @@ export const subscriptionRowOutput = z.object({
             'Quote this one as the deadline to pay; `check_access` calls it `retry_deadline`.',
     ),
     last_paid_at: nullableDate,
-    confirmed_at: nullableDate,
+    confirmed_at: nullableDate.describe('When it landed on Solana: not a sign that it paid.'),
     amount,
     amount_display: display,
     mint: z.string(),
