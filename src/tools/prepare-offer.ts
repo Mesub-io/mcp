@@ -193,7 +193,7 @@ export const prepareOffer = defineTool({
                 'prepared_offer_mismatch',
                 `Mesub prepared an offer that is not the one asked for: its ${differs.join(', its ')} ` +
                     'differ. Tell the merchant not to activate it and to delete it in the ' +
-                    'dashboard, under Offers. Do not prepare it again before they have.',
+                    'dashboard, under One-time offers. Do not prepare it again before they have.',
             );
         }
 

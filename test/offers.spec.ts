@@ -247,7 +247,7 @@ describe('the offers and accesses', () => {
             const description = tools.find((tool) => tool.name === 'list_accesses')?.description;
 
             expect(description).toMatch(/ask the merchant then use `prepare_access_change`/);
-            expect(description).toMatch(/Accesses in the dashboard/);
+            expect(description).toMatch(/the Access page in the dashboard/);
             expect(description).toMatch(/Nobody sets a slug/);
         });
     });

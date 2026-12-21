@@ -38,7 +38,7 @@ export const listAccesses = defineTool({
         'Changes nothing. To merge accesses, take a plan out or rename one, ask the merchant ' +
         'then use `prepare_access_change`, with the ids this returns. To create an access or ' +
         "put a plan in, explain the change (every subscriber of a plan put in gets the access's " +
-        'slug) and send the merchant to Accesses in the dashboard. Nobody sets a slug.',
+        'slug) and send the merchant to the Access page in the dashboard. Nobody sets a slug.',
     inputSchema: z.strictObject({ project: projectInput('one') }),
     outputSchema: z.object({
         accesses: z.array(
