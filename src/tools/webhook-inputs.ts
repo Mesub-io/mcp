@@ -1,6 +1,6 @@
 import * as z from 'zod';
 
-import { WEBHOOK_EVENTS } from '../mesub/schemas.js';
+import { ENDPOINT_EVENTS } from '../mesub/schemas.js';
 import { idInput } from './inputs.js';
 
 export const MAX_WEBHOOK_URL_LENGTH = 2048;
@@ -21,13 +21,13 @@ export const webhookUrl = (what: string) =>
         .refine(publicLooking, { message: 'An https URL, without a user name or a password.' })
         .describe(what);
 
-export const webhookEvent = z.enum(WEBHOOK_EVENTS);
+export const webhookEvent = z.enum(ENDPOINT_EVENTS);
 
 export const webhookEvents = (what: string) =>
     z
         .array(webhookEvent)
         .min(1)
-        .max(WEBHOOK_EVENTS.length)
+        .max(ENDPOINT_EVENTS.length)
         .refine((events) => new Set(events).size === events.length, {
             message: 'No event twice.',
         })

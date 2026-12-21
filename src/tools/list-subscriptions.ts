@@ -35,8 +35,9 @@ export const listSubscriptions = defineTool({
             .optional()
             .describe(
                 'Which ones: `all` (when left out), `active`, `late` (a payment missed, still ' +
-                    'retried), `stopped` (out of retries, no longer charged), `cancelled`, or ' +
-                    '`new` (subscribed within `days`).',
+                    'retried), `stopped` (no longer charged: `stop_reason` says why), ' +
+                    '`cancelled`, or `new` (subscribed within `days`). None picks the TRIALING ' +
+                    'ones alone.',
             ),
         q: searchInput(
             "Part of a wallet address, the start of the merchant's own id for the customer " +
@@ -77,11 +78,15 @@ export const listSubscriptions = defineTool({
                 stopped: z.number(),
                 cancelled: z.number(),
                 new: z.number(),
+                trialing: z.number().nullable().describe('Null: this Mesub does not say.'),
             })
             .describe('How many subscriptions each `status` holds, whatever was asked.'),
         monthly_usd: z
             .string()
-            .describe('What the charged subscriptions bring a month, in dollars.'),
+            .describe(
+                'What the charged subscriptions bring a month, in dollars. TRIALING ones bring ' +
+                    'nothing yet.',
+            ),
         late_monthly_usd: z.string().describe('The part of it that is late.'),
         stopped_monthly_usd: z
             .string()
@@ -100,6 +105,7 @@ export const listSubscriptions = defineTool({
         );
         const more = found.page * found.limit < found.total;
         const blocked = found.rows.filter((row) => row.blockedSince !== null).length;
+        const trials = found.rows.filter((row) => row.status === 'TRIALING').length;
 
         return {
             data: {
@@ -119,7 +125,9 @@ export const listSubscriptions = defineTool({
             text:
                 `${found.rows.length} of ${plural(found.total, 'subscription')}, page ${found.page}. ` +
                 (more ? `More exist: call again with page ${found.page + 1}.` : 'No more pages.') +
-                ` In the project: ${found.counts.late} late, ${found.counts.stopped} stopped.` +
+                ` In the project: ${found.counts.late} late, ${found.counts.stopped} stopped` +
+                `${found.counts.trialing ? `, ${found.counts.trialing} in a free trial` : ''}.` +
+                `${trials === 0 ? '' : ` On this page: ${trials} in a free trial, nothing paid yet.`}` +
                 `${blocked === 0 ? '' : ` On this page: ${blocked} with charges blocked, not by the subscriber: see \`blocked_reason\`.`} ` +
                 DATA_NOTICE,
         };

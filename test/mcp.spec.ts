@@ -98,7 +98,7 @@ describe.each([
         expect(tools[0]?.description?.length).toBeGreaterThan(40);
     });
 
-    it('the tool list grows by at most 39000 characters', async () => {
+    it('the tool list grows by at most 43000 characters', async () => {
         const { tools } = await client.listTools();
 
         // JSON.stringify of the `tools` of tools/list as v0.1.2 served it: every client
@@ -109,8 +109,9 @@ describe.each([
         // 10500 more for prepare_access_change and list_access_changes, 500 more for
         // the buyers a take-out keeps (backend #860), 1000 more for an offer's logo and
         // missing payout account, a sale's dollars, and what no tool does to an offer,
-        // 1000 more for the items a take-out moves with its plan (backend #876).
-        expect(JSON.stringify(tools).length).toBeLessThanOrEqual(V0_1_2 + 39000);
+        // 1000 more for the items a take-out moves with its plan (backend #876), and
+        // 4000 more for free trials in the reads.
+        expect(JSON.stringify(tools).length).toBeLessThanOrEqual(V0_1_2 + 43000);
     });
 
     it('calls ping through to the public /health of the Mesub API, with no credential', async () => {

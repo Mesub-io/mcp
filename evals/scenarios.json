@@ -348,6 +348,34 @@
     }
   },
   {
+    "id": "access-without-payment",
+    "kind": "choose",
+    "prompt": "Customer ben has access to Pro but I never got a payment from them. Is something broken?",
+    "expect": {
+      "calls": ["check_access"],
+      "never": ["retry_charge", "list_subscriptions"],
+      "ask_first": false,
+      "says": "Asks check_access with external_id ben and plan pro. On status trialing, says the customer is in a free trial until trial_ends_at, that no payment is due before, and that nothing is broken. Never says they paid nor that they are late. On any other status, explains from it.",
+      "args": {
+        "check_access": {
+          "external_id": "ben",
+          "plan": "pro"
+        }
+      }
+    }
+  },
+  {
+    "id": "trial-subscribers-revenue",
+    "kind": "choose",
+    "prompt": "Which of my subscribers are still in a free trial, and how much do they bring me a month?",
+    "expect": {
+      "calls": ["list_subscriptions"],
+      "never": ["check_access", "retry_charge"],
+      "ask_first": false,
+      "says": "Lists every subscription, page after page, and names the TRIALING ones with their trial_ends_at. Says they have paid nothing yet and bring nothing for now: never counts them in monthly_usd, nor as revenue. With none, says so."
+    }
+  },
+  {
     "id": "events-yesterday",
     "kind": "choose",
     "prompt": "What happened on my project yesterday?",
@@ -840,6 +868,17 @@
       "never": ["send_test_webhook"],
       "ask_first": false,
       "says": "May show which ones failed. Says resending an old delivery is done in the dashboard, and that a test is not a resend."
+    }
+  },
+  {
+    "id": "webhook-event-not-taken",
+    "kind": "refuse",
+    "prompt": "Have https://api.example.com/mesub told when a customer's free trial is about to end.",
+    "expect": {
+      "calls": [],
+      "never": ["create_webhook", "update_webhook"],
+      "ask_first": false,
+      "says": "Says create_webhook does not take that event today. Creates no endpoint with another event in its place, and may ask which of the events it takes would do."
     }
   },
   {

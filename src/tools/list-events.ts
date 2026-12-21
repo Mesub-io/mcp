@@ -139,7 +139,8 @@ export const listEvents = defineTool({
                         .string()
                         .describe(
                             'PAID, REJECTED, BLOCKED or SKIPPED for a charge, else the name of ' +
-                                'what happened, such as SUBSCRIPTION_CANCELLED.',
+                                'what happened, such as SUBSCRIPTION_CANCELLED. ' +
+                                'SUBSCRIPTION_CONFIRMED: somebody subscribed, paid or not.',
                         ),
                     occurred_at: z.string(),
                     subscription_id: z.string().nullable(),
