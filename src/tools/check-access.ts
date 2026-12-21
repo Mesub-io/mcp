@@ -61,7 +61,7 @@ const answerOutput = z.object({
     closable_from: closableFrom,
     payment_status: z
         .string()
-        .describe('`paid`, `late` or `none`: nothing due, as in a free trial.'),
+        .describe('`paid`, `late` or `none`: nothing due, as in a free trial, even cancelled.'),
     blocked_since: blockedSince(
         '`status` nor `payment_status`',
         '`next_charge_at`, or `next_retry_at`',

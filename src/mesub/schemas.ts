@@ -67,6 +67,10 @@ export const TIERS = ['FREE', 'DEV', 'BUSINESS'] as const;
 /** A person's place in an organization, read on every call. */
 export const ROLES = ['OWNER', 'ADMIN', 'MEMBER'] as const;
 export const PULL_OUTCOMES = ['PAID', 'SKIPPED', 'REJECTED', 'BLOCKED'] as const;
+/**
+ * The filters an agent may send: those the Mesub API takes, which refuses any
+ * other. `trialing` joins them once it does; its count is read already.
+ */
 export const SUBSCRIPTION_BUCKETS = [
     'all',
     'active',
@@ -308,6 +312,15 @@ const ofProject = {
     projectName: text(MAX_NAME_LENGTH).nullish().default(null),
 };
 
+/**
+ * Whether a charge to come is the first payment after a free trial, never a
+ * renewal. False from an API older than trials.
+ */
+const isFirstCharge = z
+    .boolean()
+    .nullish()
+    .transform((value) => value ?? false);
+
 const planStatus = code();
 const subscriptionStatus = code();
 const tier = code();
@@ -496,6 +509,7 @@ export const agentPlanDetailSchema = z.object({
             dueAt: date,
             failedPulls: count,
             retries: count,
+            isFirstCharge,
         }),
     ),
     nextPull: z.object({ dueAt: date, amount, manual: z.boolean() }).nullable(),
@@ -531,6 +545,8 @@ const subscriptionRowSchema = z.object({
     accessUntil: date.nullable(),
     // Kept once the trial is over. Null without one, and from an API older than trials.
     trialEndsAt: date.nullish().default(null),
+    // The trial promised at signature, said while PENDING too. Null as above.
+    trialDays: count.nullish().default(null),
     // As `/agent/access` says a block. Absent from an API older than it: null then.
     blockedSince: date.nullish().transform((value) => value ?? null),
     blockedReason: code()
@@ -560,14 +576,22 @@ export const agentSubscriptionPageSchema = z.object({
     page: count,
     limit: count,
     total: count,
-    counts: z.object({
-        all: count,
-        active: count,
-        late: count,
-        stopped: count,
-        cancelled: count,
-        new: count,
-    }),
+    counts: z
+        .object({
+            all: count,
+            active: count,
+            late: count,
+            stopped: count,
+            cancelled: count,
+            new: count,
+            // Spelled as the other filters or as the state. Neither: an API older than trials.
+            trialing: count.nullish(),
+            TRIALING: count.nullish(),
+        })
+        .transform(({ TRIALING, trialing, ...counts }) => ({
+            ...counts,
+            trialing: trialing ?? TRIALING ?? null,
+        })),
     monthlyUsd: usd,
     lateMonthlyUsd: usd,
     stoppedMonthlyUsd: usd,
@@ -730,6 +754,7 @@ export const agentUpcomingSchema = z.array(
         planId: id,
         planName: text(MAX_NAME_LENGTH).nullable(),
         kind: code(),
+        isFirstCharge,
         at: date,
         retry: count,
         retriesAllowed: count,
@@ -848,6 +873,7 @@ export const agentOverviewSchema = z.object({
                 subscriber: plain,
                 externalId,
                 dueAt: date,
+                isFirstCharge,
                 failedPulls: count,
                 retriesAllowed: count,
                 amount,

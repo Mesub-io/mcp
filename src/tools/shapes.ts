@@ -143,6 +143,11 @@ export const trialEndsAt = z
             'means it paid. Null: no trial.',
     );
 
+/** Beside every charge to come. */
+export const isFirstCharge = z
+    .boolean()
+    .describe('True: the first payment after a free trial, not a renewal.');
+
 /**
  * What a sentence says of a subscription that paid nothing because of its
  * free trial, empty for any other. One cancelled during the trial keeps its
@@ -493,6 +498,10 @@ export const subscriptionRowOutput = z.object({
         'When access ends unless a charge renews it. Null while `has_access` is false.',
     ),
     trial_ends_at: trialEndsAt,
+    trial_days: z
+        .number()
+        .nullable()
+        .describe('Days of free trial it was signed for, said on PENDING too. Null: no trial.'),
     blocked_since: blockedSince('`status`', '`due_at`'),
     blocked_reason: blockedReason,
     cancelled_at: nullableDate,

@@ -399,6 +399,7 @@ describe('the project tools, in detail', () => {
                 due_at: '2026-11-01T12:00:00.000Z',
                 failed_pulls: 0,
                 retries: 3,
+                is_first_charge: false,
             });
             expect(plan.attempts[0]).toMatchObject({
                 subscription_id: SUBSCRIPTION_ID,
@@ -845,6 +846,7 @@ describe('the project tools, in detail', () => {
                 expect((page.structuredContent as Data).subscriptions[0]).toMatchObject({
                     status: 'TRIALING',
                     trial_ends_at: TRIAL_ENDS,
+                    trial_days: 7,
                     due_at: TRIAL_ENDS,
                     last_paid_at: null,
                 });
@@ -922,6 +924,77 @@ describe('the project tools, in detail', () => {
                 }
             });
 
+            it('says the trial promised to one still waiting for its signature', async () => {
+                api.answer(200, {
+                    ...answers.trialingSubscription,
+                    status: 'PENDING',
+                    hasAccess: false,
+                    accessUntil: null,
+                    trialEndsAt: null,
+                });
+                expect((await data('get_subscription', id)).subscription).toMatchObject({
+                    status: 'PENDING',
+                    trial_days: 7,
+                    trial_ends_at: null,
+                });
+            });
+
+            it.each(['trialing', 'TRIALING'])(
+                'reads the count of trials under %s, and offers no filter the API would refuse',
+                async (key) => {
+                    await refused('list_subscriptions', { status: key });
+
+                    const { counts } = answers.subscriptionPage;
+                    api.answer(200, {
+                        ...answers.subscriptionPage,
+                        counts: { ...counts, [key]: 3 },
+                    });
+                    const page = await call('list_subscriptions');
+                    expect((page.structuredContent as Data).counts).toEqual({
+                        ...counts,
+                        trialing: 3,
+                    });
+                    expect(sentence(page)).toContain('2 late, 1 stopped, 3 in a free trial.');
+                },
+            );
+
+            it('never calls the first payment after a trial a renewal', async () => {
+                const [charge] = answers.upcoming;
+                api.answer(200, [{ ...charge, isFirstCharge: true }, charge]);
+                const result = await call('list_upcoming_charges');
+                const { upcoming } = result.structuredContent as Data;
+                // Absent, as an older API leaves it, is false.
+                expect(upcoming.map((line: Data) => line.is_first_charge)).toEqual([true, false]);
+                expect(sentence(result)).toMatch(
+                    /^2 lines scheduled: 2 charge\. 1 first payment after a free trial, not a renewal \(`is_first_charge`\)\. 2 charges expected to fail \(`expected_to_fail`\): 1 flagged by the check before renewal, 1 flagged by the check before a first payment\./,
+                );
+
+                const [next] = answers.overview.overview.nextUp;
+                api.answer(200, {
+                    ...answers.overview,
+                    overview: {
+                        ...answers.overview.overview,
+                        nextUp: [{ ...next, isFirstCharge: true }, next],
+                    },
+                });
+                const { overview } = await data('get_overview');
+                expect(overview.next_up.map((line: Data) => line.is_first_charge)).toEqual([
+                    true,
+                    false,
+                ]);
+
+                const [due] = answers.planDetail.upcoming;
+                api.answer(200, {
+                    ...answers.planDetail,
+                    upcoming: [{ ...due, isFirstCharge: true }, due],
+                });
+                const plan = await data('get_plan', { plan_id: PLAN_ID });
+                expect(plan.upcoming.map((line: Data) => line.is_first_charge)).toEqual([
+                    true,
+                    false,
+                ]);
+            });
+
             it('counts the trials of a plan apart, and carries its length', async () => {
                 api.answer(200, {
                     ...answers.planDetail,
@@ -941,9 +1014,13 @@ describe('the project tools, in detail', () => {
             });
 
             it('returns null and says nothing of it from an API older than trials', async () => {
-                const { trialEndsAt: _row, ...before } = answers.row;
+                const { trialEndsAt: _row, trialDays: _promised, ...before } = answers.row;
                 const { trialDays: _days, ...plan } = answers.planDetail.plan;
-                const { trialEndsAt: _one, ...subscription } = answers.subscription;
+                const {
+                    trialEndsAt: _one,
+                    trialDays: _signed,
+                    ...subscription
+                } = answers.subscription;
                 const { trial_ends_at: _answer, ...answer } = answers.accessAnswer;
                 const served: [string, Data, unknown, (data: Data) => unknown][] = [
                     [
@@ -1429,7 +1506,15 @@ describe('the project tools, in detail', () => {
                 total: 45,
                 has_more: true,
                 next_page: 2,
-                counts: { all: 45, active: 40, late: 2, stopped: 1, cancelled: 2, new: 5 },
+                counts: {
+                    all: 45,
+                    active: 40,
+                    late: 2,
+                    stopped: 1,
+                    cancelled: 2,
+                    new: 5,
+                    trialing: null,
+                },
                 monthly_usd: '449.55',
                 late_monthly_usd: '19.98',
                 stopped_monthly_usd: '9.99',

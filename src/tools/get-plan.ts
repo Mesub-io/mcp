@@ -9,6 +9,7 @@ import {
     attemptOut,
     attemptOutput,
     externalId,
+    isFirstCharge,
     planOut,
     planOutput,
     reason,
@@ -83,6 +84,7 @@ export const getPlan = defineTool({
                     due_at: z.string(),
                     failed_pulls: z.number(),
                     retries: z.number(),
+                    is_first_charge: isFirstCharge,
                 }),
             )
             .describe(`Who is charged next, soonest first, ${MAX_NESTED_ITEMS} at most.`),

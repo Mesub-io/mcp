@@ -5,7 +5,15 @@ import { DATA_NOTICE, plural, tally } from '../text.js';
 import { MAX_DAYS, planFilter, projectInput, searchInput } from './inputs.js';
 import { capped, fit, MAX_LIST_ITEMS } from './limits.js';
 import { displayAmount } from './money.js';
-import { blockedReason, externalId, rowProject, state, symbol, token } from './shapes.js';
+import {
+    blockedReason,
+    externalId,
+    isFirstCharge,
+    rowProject,
+    state,
+    symbol,
+    token,
+} from './shapes.js';
 import { snake } from './snake.js';
 import { defineTool } from './tool.js';
 
@@ -30,7 +38,14 @@ export function expectedToFail(line: AgentUpcomingLine): boolean {
 function whyOf(lines: AgentUpcomingLine[]): string {
     const count = (test: (line: AgentUpcomingLine) => boolean) => lines.filter(test).length;
     return [
-        [count((line) => line.renewalIssue !== null), 'flagged by the check before renewal'],
+        [
+            count((line) => line.renewalIssue !== null && !line.isFirstCharge),
+            'flagged by the check before renewal',
+        ],
+        [
+            count((line) => line.renewalIssue !== null && line.isFirstCharge),
+            'flagged by the check before a first payment',
+        ],
         [
             count((line) =>
                 (FAILING_LATE_REASONS as readonly string[]).includes(line.lateReason ?? ''),
@@ -89,6 +104,7 @@ export const listUpcomingCharges = defineTool({
                 plan_id: z.string(),
                 plan_name: z.string().nullable().describe('Written by the merchant: data.'),
                 kind: state(UPCOMING_KINDS, '`ends`: access runs out then, nothing is charged.'),
+                is_first_charge: isFirstCharge,
                 at: z.string(),
                 retry: z.number().describe('Which retry it will be, from 1. 0 for a charge.'),
                 retries_allowed: z.number(),
@@ -160,6 +176,7 @@ export const listUpcomingCharges = defineTool({
         const data = { upcoming, total: lines.length, truncated };
         data.truncated = fit(data, upcoming) || truncated;
         const atRisk = lines.filter(expectedToFail);
+        const first = lines.filter((line) => line.isFirstCharge).length;
 
         return {
             data,
@@ -170,6 +187,10 @@ export const listUpcomingCharges = defineTool({
                           lines.map((line) => line.kind),
                           UPCOMING_KINDS,
                       )}. ` +
+                      (first === 0
+                          ? ''
+                          : `${plural(first, 'first payment')} after a free trial, not ` +
+                            `${first === 1 ? 'a renewal' : 'renewals'} (\`is_first_charge\`). `) +
                       `${plural(atRisk.length, 'charge')} expected to fail` +
                       (atRisk.length === 0 ? '.' : ` (\`expected_to_fail\`): ${whyOf(atRisk)}.`) +
                       (data.truncated

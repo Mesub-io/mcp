@@ -6,7 +6,16 @@ import { planFilter, projectInput } from './inputs.js';
 import { capped, MAX_LIST_ITEMS, MAX_NESTED_ITEMS } from './limits.js';
 import { assetAmount } from './list-offers.js';
 import { displayAmount } from './money.js';
-import { externalId, reason, reasonLabel, rowProject, state, symbol, token } from './shapes.js';
+import {
+    externalId,
+    isFirstCharge,
+    reason,
+    reasonLabel,
+    rowProject,
+    state,
+    symbol,
+    token,
+} from './shapes.js';
 import { snake } from './snake.js';
 import { defineTool } from './tool.js';
 
@@ -159,6 +168,7 @@ export const getOverview = defineTool({
                         subscriber: z.string(),
                         external_id: externalId,
                         due_at: z.string(),
+                        is_first_charge: isFirstCharge,
                         failed_pulls: z.number(),
                         retries_allowed: z.number(),
                         amount: z.string(),

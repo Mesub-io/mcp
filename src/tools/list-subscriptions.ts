@@ -78,6 +78,7 @@ export const listSubscriptions = defineTool({
                 stopped: z.number(),
                 cancelled: z.number(),
                 new: z.number(),
+                trialing: z.number().nullable().describe('Null: this Mesub does not say.'),
             })
             .describe('How many subscriptions each `status` holds, whatever was asked.'),
         monthly_usd: z
@@ -124,7 +125,8 @@ export const listSubscriptions = defineTool({
             text:
                 `${found.rows.length} of ${plural(found.total, 'subscription')}, page ${found.page}. ` +
                 (more ? `More exist: call again with page ${found.page + 1}.` : 'No more pages.') +
-                ` In the project: ${found.counts.late} late, ${found.counts.stopped} stopped.` +
+                ` In the project: ${found.counts.late} late, ${found.counts.stopped} stopped` +
+                `${found.counts.trialing ? `, ${found.counts.trialing} in a free trial` : ''}.` +
                 `${trials === 0 ? '' : ` On this page: ${trials} in a free trial, nothing paid yet.`}` +
                 `${blocked === 0 ? '' : ` On this page: ${blocked} with charges blocked, not by the subscriber: see \`blocked_reason\`.`} ` +
                 DATA_NOTICE,
