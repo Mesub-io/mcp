@@ -152,7 +152,19 @@ export const isFirstCharge = z
 export const trialDays = z
     .number()
     .nullable()
-    .describe('Days of free trial it was signed for, said on PENDING too. Null: no trial.');
+    .describe('Days of free trial it was signed for, on PENDING too. Null: no trial.');
+
+/** Until when a cancelled one can be resumed; `upper` as `endReason`. Null and missing differ. */
+export const resumeUntil = (upper = false) =>
+    z
+        .string()
+        .nullable()
+        .optional()
+        .describe(
+            `On ${upper ? 'CANCELLED' : '`cancelled`'}: until when the subscriber's wallet can ` +
+                'resume it; access lasts until `access_until`. Null: it no longer can. ' +
+                'Missing: not said, which is not a no.',
+        );
 
 /**
  * What a sentence says of a subscription that paid nothing because of its
@@ -226,6 +238,8 @@ export const stopReason = (upper = false) => {
                 'charge it again, and the subscriber cannot come back on it, only close it. ' +
                 `${word(STOP_REASONS[3])}: the merchant stopped it, still said once the ` +
                 `subscriber cancels it (${word('cancelled')}). ` +
+                `${word(STOP_REASONS[4])}: the subscriber resumed it in their wallet after its ` +
+                'free trial; nothing is charged. ' +
                 'Null otherwise, and on one stopped before Mesub recorded why. Any ' +
                 'other value is one Mesub added since: report it as it is.',
         );
@@ -503,6 +517,7 @@ export const subscriptionRowOutput = z.object({
     ),
     trial_ends_at: trialEndsAt,
     trial_days: trialDays,
+    resume_until: resumeUntil(true),
     blocked_since: blockedSince('`status`', '`due_at`'),
     blocked_reason: blockedReason,
     cancelled_at: nullableDate,

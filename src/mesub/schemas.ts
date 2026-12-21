@@ -123,6 +123,7 @@ export const STOP_REASONS = [
     'retry_deadline_passed',
     'authority_closed',
     'merchant',
+    'trial_over',
 ] as const;
 export const UPCOMING_KINDS = ['charge', 'retry', 'ends'] as const;
 export const DELIVERY_STATUSES = ['PENDING', 'DELIVERED', 'FAILED'] as const;
@@ -529,7 +530,7 @@ const subscriptionRowSchema = z.object({
     endReason: code().nullable(),
     // INSUFFICIENT_BALANCE, APPROVAL_REVOKED or AUTHORITY_CLOSED.
     lateReason: code().nullable(),
-    // On STOPPED: OUT_OF_RETRIES, RETRY_DEADLINE_PASSED, AUTHORITY_CLOSED or MERCHANT.
+    // On STOPPED: OUT_OF_RETRIES, RETRY_DEADLINE_PASSED, AUTHORITY_CLOSED, MERCHANT or TRIAL_OVER.
     // MERCHANT stays on one the subscriber cancels afterwards.
     // Absent from an API older than it: null then.
     stopReason: code()
@@ -548,6 +549,9 @@ const subscriptionRowSchema = z.object({
     trialEndsAt: date.nullish().default(null),
     // The trial promised at signature, said while PENDING too. Null as above.
     trialDays: count.nullish().default(null),
+    // On CANCELLED: until when it can be resumed. Null says it no longer can, so it has no
+    // default: absent, from an API older than it, stays absent.
+    resumeUntil: date.nullish(),
     // As `/agent/access` says a block. Absent from an API older than it: null then.
     blockedSince: date.nullish().transform((value) => value ?? null),
     blockedReason: code()
@@ -659,6 +663,8 @@ const accessAnswerSchema = z.object({
     // As `trialEndsAt` of a subscription: null from an API older than trials.
     trial_ends_at: date.nullish().default(null),
     trial_days: count.nullish().default(null),
+    // As `resumeUntil` of a subscription: absent stays absent.
+    resume_until: date.nullish(),
     next_charge_at: date.nullable(),
     next_retry_at: date.nullable(),
     retry_deadline: date.nullable(),

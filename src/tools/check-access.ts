@@ -13,6 +13,7 @@ import {
     endReason,
     reason,
     reasonLabel,
+    resumeUntil,
     stopReason,
     trialDays,
     trialEndsAt,
@@ -82,6 +83,7 @@ const answerOutput = z.object({
         ),
     trial_ends_at: trialEndsAt,
     trial_days: trialDays,
+    resume_until: resumeUntil(),
     next_charge_at: z.string().nullable(),
     next_retry_at: z.string().nullable(),
     retry_deadline: z
