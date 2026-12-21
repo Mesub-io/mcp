@@ -939,24 +939,18 @@ describe('the project tools, in detail', () => {
                 });
             });
 
-            it.each(['trialing', 'TRIALING'])(
-                'reads the count of trials under %s, and offers no filter the API would refuse',
-                async (key) => {
-                    await refused('list_subscriptions', { status: key });
+            it('reads the count of trials, and offers no filter the API would refuse', async () => {
+                await refused('list_subscriptions', { status: 'trialing' });
 
-                    const { counts } = answers.subscriptionPage;
-                    api.answer(200, {
-                        ...answers.subscriptionPage,
-                        counts: { ...counts, [key]: 3 },
-                    });
-                    const page = await call('list_subscriptions');
-                    expect((page.structuredContent as Data).counts).toEqual({
-                        ...counts,
-                        trialing: 3,
-                    });
-                    expect(sentence(page)).toContain('2 late, 1 stopped, 3 in a free trial.');
-                },
-            );
+                const { counts } = answers.subscriptionPage;
+                api.answer(200, {
+                    ...answers.subscriptionPage,
+                    counts: { ...counts, trialing: 3 },
+                });
+                const page = await call('list_subscriptions');
+                expect((page.structuredContent as Data).counts).toEqual({ ...counts, trialing: 3 });
+                expect(sentence(page)).toContain('2 late, 1 stopped, 3 in a free trial.');
+            });
 
             it('never calls the first payment after a trial a renewal', async () => {
                 const [charge] = answers.upcoming;

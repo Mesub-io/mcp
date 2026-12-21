@@ -576,22 +576,16 @@ export const agentSubscriptionPageSchema = z.object({
     page: count,
     limit: count,
     total: count,
-    counts: z
-        .object({
-            all: count,
-            active: count,
-            late: count,
-            stopped: count,
-            cancelled: count,
-            new: count,
-            // Spelled as the other filters or as the state. Neither: an API older than trials.
-            trialing: count.nullish(),
-            TRIALING: count.nullish(),
-        })
-        .transform(({ TRIALING, trialing, ...counts }) => ({
-            ...counts,
-            trialing: trialing ?? TRIALING ?? null,
-        })),
+    counts: z.object({
+        all: count,
+        active: count,
+        late: count,
+        stopped: count,
+        cancelled: count,
+        new: count,
+        // Null from an API older than trials.
+        trialing: count.nullish().default(null),
+    }),
     monthlyUsd: usd,
     lateMonthlyUsd: usd,
     stoppedMonthlyUsd: usd,
