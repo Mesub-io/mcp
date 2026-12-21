@@ -1037,6 +1037,78 @@ describe('the project tools, in detail', () => {
                 ]);
             });
 
+            describe('until when a cancelled one can be resumed', () => {
+                /** What the three reads return for a cancelled one, given what the API says of it. */
+                const readsOf = async (extra: Data): Promise<Data[]> => {
+                    const row = { ...answers.cancelledRow, ...extra };
+                    api.answer(200, { ...answers.subscriptionPage, rows: [row] });
+                    const page = await data('list_subscriptions');
+                    api.answer(200, { ...answers.subscription, ...row });
+                    const one = await data('get_subscription', id);
+                    const { resumeUntil } = extra;
+                    api.answer(200, {
+                        ...answers.accessAnswer,
+                        status: 'cancelled',
+                        ...('resumeUntil' in extra && { resume_until: resumeUntil }),
+                    });
+                    const answer = await data('check_access', access);
+                    return [page.subscriptions[0], one.subscription, answer.plans[0]];
+                };
+
+                it('is the date the API serves', async () => {
+                    for (const read of await readsOf({ resumeUntil: TRIAL_ENDS }))
+                        expect(read.resume_until).toBe(TRIAL_ENDS);
+                });
+
+                it('is null when it can no longer be resumed', async () => {
+                    for (const read of await readsOf({ resumeUntil: null }))
+                        expect(read).toHaveProperty('resume_until', null);
+                });
+
+                it('is missing, never null, from an older API', async () => {
+                    for (const read of await readsOf({}))
+                        expect(read).not.toHaveProperty('resume_until');
+                });
+
+                it('is refused when it is not a text', async () => {
+                    api.answer(200, {
+                        ...answers.subscriptionPage,
+                        rows: [{ ...answers.cancelledRow, resumeUntil: 1760000000 }],
+                    });
+                    expect(codeOf(await call('list_subscriptions'))).toBe('unexpected');
+                    api.answer(200, { ...answers.accessAnswer, resume_until: 1760000000 });
+                    expect(codeOf(await call('check_access', access))).toBe('unexpected');
+                });
+            });
+
+            it('returns a resume signed after the trial as a stop, and says what it means', async () => {
+                const stopped = { ...answers.stoppedRow, lateReason: null, lastPaidAt: null };
+                api.answer(200, {
+                    ...answers.trialingSubscription,
+                    ...stopped,
+                    stopReason: 'TRIAL_OVER',
+                });
+                expect((await data('get_subscription', id)).subscription).toMatchObject({
+                    status: 'STOPPED',
+                    stop_reason: 'TRIAL_OVER',
+                });
+                api.answer(200, { ...answers.stoppedAccessAnswer, stop_reason: 'trial_over' });
+                expect((await data('check_access', access)).plans[0].stop_reason).toBe(
+                    'trial_over',
+                );
+
+                const { tools } = await client.listTools();
+                for (const [name, reason] of [
+                    ['check_access', 'trial_over'],
+                    ['get_subscription', 'TRIAL_OVER'],
+                ]) {
+                    const schema = JSON.stringify(
+                        tools.find((tool) => tool.name === name)?.outputSchema,
+                    );
+                    expect(schema, name).toContain(`${reason}: the subscriber resumed it`);
+                }
+            });
+
             it('counts the trials of a plan apart, and carries its length', async () => {
                 api.answer(200, {
                     ...answers.planDetail,
