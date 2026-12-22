@@ -9,6 +9,7 @@ import {
     givesTrial,
     notStarted,
     removingTrial,
+    SEND_EXTERNAL_ID,
     trialLength,
     trialPackages,
 } from './trials.js';
@@ -58,7 +59,7 @@ export const setPlanTrial = defineTool({
                     ? 'The plan now gives no free trial: a new subscriber pays from the first day.'
                     : `A new subscriber of the plan now ${givesTrial(plan.trialDays)}`) +
                 ' The subscriptions that exist do not change.' +
-                (plan.trialDays === null ? '' : checkoutNeeds(requires)) +
+                (plan.trialDays === null ? '' : checkoutNeeds(requires) + SEND_EXTERNAL_ID) +
                 notStarted(plan) +
                 ` ${DATA_NOTICE}`,
         };

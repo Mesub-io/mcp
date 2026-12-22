@@ -133,6 +133,41 @@ describe('free trials, set by an agent', () => {
             expect(sentence(result)).toContain('@mesub/node 0.3.0 and @mesub/react 0.2.0');
         });
 
+        it('has the app send external_id with a trial set, from both tools, and promises no trial per customer', async () => {
+            const reminder =
+                'Check that the app sends `external_id`, its own id for the customer, with every ' +
+                'checkout: Mesub sees only wallets, and that id is what keeps out a customer the ' +
+                "merchant stopped who comes back with another wallet (the plan's trial stays one " +
+                'per wallet, with or without it).';
+            const says = async (trialDays: number | null, tool: string, args: object) => {
+                mesub({ requires: REQUIRES }, (route) =>
+                    route === 'POST /agent/plans'
+                        ? [201, { ...answers.preparedPlan, trialDays }]
+                        : [200, { ...answers.retriedPolicyPlan, trialDays }],
+                );
+                return sentence(await call(tool, { ...args }));
+            };
+            const plan_id = PLAN_ID;
+
+            expect(await says(14, 'set_plan_trial', { plan_id, trial_days: 14 })).toContain(
+                reminder,
+            );
+            expect(await says(14, 'prepare_plan', { ...PRO, trial_days: 14 })).toContain(reminder);
+            // Without a trial, nothing of it: neither once removed, nor on a plan that has none.
+            for (const said of [
+                await says(null, 'set_plan_trial', { plan_id, trial_days: null }),
+                await says(null, 'prepare_plan', PRO),
+            ]) {
+                expect(said).not.toContain('external_id');
+            }
+            // Said in the answer alone: the list every session pays for does not carry it.
+            const { tools } = await client.listTools();
+            for (const { name, description } of tools) {
+                if (['set_plan_trial', 'prepare_plan'].includes(name))
+                    expect(description, name).not.toContain('external_id');
+            }
+        });
+
         it('removes it whatever trials are, and asks for nothing first', async () => {
             const sent = mesub(null, () => [
                 200,

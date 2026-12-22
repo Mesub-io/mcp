@@ -8,7 +8,14 @@ import { toSmallestUnit } from './money.js';
 import { ToolRefusal } from './result.js';
 import { actedOn, actedOnOutput, planOut, planOutput } from './shapes.js';
 import { defineTool } from './tool.js';
-import { checkoutNeeds, givesTrial, notStarted, trialLength, trialPackages } from './trials.js';
+import {
+    checkoutNeeds,
+    givesTrial,
+    notStarted,
+    SEND_EXTERNAL_ID,
+    trialLength,
+    trialPackages,
+} from './trials.js';
 import {
     forgetNetwork,
     learnNetwork,
@@ -519,7 +526,7 @@ export const preparePlan = defineTool({
         const trial =
             plan.trialDays === null
                 ? ''
-                : `A new subscriber ${givesTrial(plan.trialDays)}${checkoutNeeds(requires)}${notStarted(plan)} `;
+                : `A new subscriber ${givesTrial(plan.trialDays)}${checkoutNeeds(requires)}${SEND_EXTERNAL_ID}${notStarted(plan)} `;
 
         // Checked by its schema to be an address of the dashboard, or null.
         const toSign = plan.toSignUrl;
