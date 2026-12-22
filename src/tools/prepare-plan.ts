@@ -8,7 +8,7 @@ import { toSmallestUnit } from './money.js';
 import { ToolRefusal } from './result.js';
 import { actedOn, actedOnOutput, planOut, planOutput } from './shapes.js';
 import { defineTool } from './tool.js';
-import { checkoutNeeds, givesTrial, MAX_TRIAL_DAYS, trialLength, trialPackages } from './trials.js';
+import { checkoutNeeds, givesTrial, notStarted, trialLength, trialPackages } from './trials.js';
 import {
     forgetNetwork,
     learnNetwork,
@@ -265,11 +265,8 @@ export const preparePlan = defineTool({
             trial_days: trialLength
                 .optional()
                 .describe(
-                    'Only when the merchant asks for a free trial: the free days of a new ' +
-                        `subscriber before the first payment, whole, 1 to ${MAX_TRIAL_DAYS}, as ` +
-                        'they said. Left out: none. Tell them first what `trials` of ' +
-                        '`get_project` says their checkout must run; when it is null, no trial ' +
-                        'can be set for now. `set_plan_trial` changes it later.',
+                    'A free trial, only when the merchant asks for one: the rules of ' +
+                        '`set_plan_trial` apply. Left out: none.',
                 ),
             destinations: z
                 .array(z.string().regex(BASE58_ADDRESS, 'A whole base58 Solana address.'))
@@ -522,7 +519,7 @@ export const preparePlan = defineTool({
         const trial =
             plan.trialDays === null
                 ? ''
-                : `A new subscriber ${givesTrial(plan.trialDays)}${checkoutNeeds(requires)} `;
+                : `A new subscriber ${givesTrial(plan.trialDays)}${checkoutNeeds(requires)}${notStarted(plan)} `;
 
         // Checked by its schema to be an address of the dashboard, or null.
         const toSign = plan.toSignUrl;

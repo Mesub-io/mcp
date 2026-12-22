@@ -2,12 +2,12 @@ import * as z from 'zod';
 
 import { DATA_NOTICE } from '../text.js';
 import { idInput, projectInput } from './inputs.js';
-import { actedOn, actedOnOutput, inProject, planOut, planOutput } from './shapes.js';
+import { actedOn, actedOnOutput, inProject } from './shapes.js';
 import { defineTool } from './tool.js';
 import {
     checkoutNeeds,
     givesTrial,
-    MAX_TRIAL_DAYS,
+    notStarted,
     removingTrial,
     trialLength,
     trialPackages,
@@ -17,28 +17,21 @@ export const setPlanTrial = defineTool({
     name: 'set_plan_trial',
     title: "Set or remove a plan's free trial",
     description:
-        'Set how many free days a new subscriber of one plan gets before the first payment, or ' +
-        'remove that free trial. It replaces the length the plan has, and applies to who ' +
-        'subscribes from now on: the subscriptions that exist do ' +
-        'not change. Ask the merchant for the length before calling it, never pick one, and ' +
-        'tell them what `trials` of `get_project` says their checkout must run: with an older ' +
-        'one, nobody new can subscribe to a plan with a trial. When `trials` is null no length ' +
-        'can be set for now: say so instead of calling it. Mesub refuses a length that leaves ' +
-        'no time to retry a failed first charge, and names the nearest it takes. Nothing is ' +
-        'signed and nothing goes on chain. For a new plan use `prepare_plan`, which takes ' +
-        '`trial_days` too; for the retries, `update_retry_policy`. Returns the plan.',
+        'Set or remove the free trial of a plan: the days a new subscriber gets before ' +
+        'the first payment. The subscriptions that exist do not change. Ask the merchant for ' +
+        'the length, never pick one. First read `trials` of `get_project`: null, say that no ' +
+        'trial can be set for now; else tell the merchant what it `requires`, since nobody new ' +
+        'can subscribe from an older checkout. For a new plan, use `prepare_plan`.',
     inputSchema: z.strictObject({
         plan_id: idInput('The id of the plan, as `list_plans` returns it.'),
-        trial_days: trialLength
-            .nullable()
-            .describe(
-                `The free days of a new subscriber, whole, 1 to ${MAX_TRIAL_DAYS}, as the ` +
-                    'merchant said. Null removes the trial: a new subscriber then pays from ' +
-                    'the first day. Always sent.',
-            ),
+        trial_days: trialLength.nullable().describe('Null removes the trial.'),
         project: projectInput('write'),
     }),
-    outputSchema: z.object({ plan: planOutput, project: actedOnOutput }),
+    outputSchema: z.object({
+        plan_id: z.string(),
+        trial_days: z.number().nullable(),
+        project: actedOnOutput,
+    }),
     annotations: {
         readOnlyHint: false,
         // The length the plan had is overwritten, and with it when newcomers first pay.
@@ -56,7 +49,8 @@ export const setPlanTrial = defineTool({
         const project = actedOn(named, echo);
 
         return {
-            data: { plan: planOut(plan), project },
+            // The rest of the plan did not change: `get_plan` has it.
+            data: { plan_id: plan.id, trial_days: plan.trialDays, project },
             // From what Mesub answered, never from the arguments.
             text:
                 inProject(project) +
@@ -65,9 +59,7 @@ export const setPlanTrial = defineTool({
                     : `A new subscriber of the plan now ${givesTrial(plan.trialDays)}`) +
                 ' The subscriptions that exist do not change.' +
                 (plan.trialDays === null ? '' : checkoutNeeds(requires)) +
-                (plan.trialDays !== null && plan.trialPolicy?.honoured === false
-                    ? ' Nobody can start it for now: `trial_policy.reason` says why.'
-                    : '') +
+                notStarted(plan) +
                 ` ${DATA_NOTICE}`,
         };
     },

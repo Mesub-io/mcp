@@ -20,6 +20,7 @@ import {
 } from './shapes.js';
 import { snake } from './snake.js';
 import { defineTool } from './tool.js';
+import { notStarted } from './trials.js';
 
 /** The states a plan counts its subscribers in: never a checkout unsigned, nor a row replaced. */
 const COUNTED_STATUSES = SUBSCRIPTION_STATUSES.filter(
@@ -153,7 +154,7 @@ export const getPlan = defineTool({
                 (trials === 0 ? '' : ` (${trials} in a free trial, nothing paid yet)`) +
                 ' and ' +
                 `${plural(detail.outcomes.PAID ?? 0, 'paid charge')} out of ` +
-                `${Object.values(detail.outcomes).reduce((sum, n) => sum + n, 0)}. ` +
+                `${Object.values(detail.outcomes).reduce((sum, n) => sum + n, 0)}.${notStarted(plan)} ` +
                 // The address stands alone, so that nothing after it is read as part of it.
                 (plan.signUrl === null
                     ? ''

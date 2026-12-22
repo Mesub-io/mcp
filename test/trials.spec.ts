@@ -120,9 +120,11 @@ describe('free trials, set by an agent', () => {
 
             expect(routes(sent)).toEqual(['GET /agent/project', route]);
             expect(sent[1]?.body).toEqual({ trialDays: 14 });
-            expect((result.structuredContent as Data).plan).toMatchObject({
+            // The length alone: the rest of the plan did not change, and `get_plan` has it.
+            expect(result.structuredContent).toEqual({
+                plan_id: PLAN_ID,
                 trial_days: 14,
-                trial_policy: { honoured: true, reason: null },
+                project: answers.PROJECT_ECHO,
             });
             expect(sentence(result)).toContain(
                 'A new subscriber of the plan now gets a free trial of 14 days, and pays when it ' +
@@ -147,7 +149,8 @@ describe('free trials, set by an agent', () => {
         });
 
         it('says when nobody can start the trial it holds', async () => {
-            const reason = 'This plan ends before a trial that starts now would.';
+            const reason =
+                'This plan ends before a trial that starts now would, so nobody can subscribe to it any more.';
             mesub({ requires: REQUIRES }, () => [
                 200,
                 {
@@ -158,8 +161,22 @@ describe('free trials, set by an agent', () => {
             ]);
             const result = await call('set_plan_trial', { plan_id: PLAN_ID, trial_days: 14 });
 
-            expect((result.structuredContent as Data).plan.trial_policy.reason).toBe(reason);
-            expect(sentence(result)).toContain('Nobody can start it for now');
+            expect(sentence(result)).toContain(`Nobody can start its free trial now: "${reason}"`);
+
+            mesub(null, () => [
+                200,
+                {
+                    ...answers.planDetail,
+                    plan: {
+                        ...answers.planDetail.plan,
+                        trialDays: 14,
+                        trialPolicy: { ...POLICY, honoured: false, reason },
+                    },
+                },
+            ]);
+            expect(sentence(await call('get_plan', { plan_id: PLAN_ID }))).toContain(
+                `Nobody can start its free trial now: "${reason}"`,
+            );
         });
 
         it.each([['off', null] as const, ['unknown to Mesub', undefined] as const])(
@@ -384,9 +401,8 @@ describe('free trials, set by an agent', () => {
         expect(INSTRUCTIONS).not.toMatch(/the merchant cannot either/);
         expect(INSTRUCTIONS).toMatch(/Only the subscriber's own wallet cancels/);
         expect(INSTRUCTIONS).toMatch(
-            /the merchant can stop one, which Mesub then charges no more, and let its customer back/,
+            /The merchant can stop one, and let its customer back, where the dashboard offers it/,
         );
-        expect(INSTRUCTIONS).toMatch(/Where the dashboard offers it/);
         expect(tools.map(({ name }) => name).join(' ')).not.toMatch(/stop|reopen/);
     });
 });

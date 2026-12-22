@@ -60,7 +60,7 @@ describe.each([
             /No tool cancels, stops, pauses, changes or refunds a subscription, nor lets back/,
         );
         expect(INSTRUCTIONS).toMatch(
-            /Only the subscriber's own wallet cancels: the merchant cannot, in the dashboard or anywhere else/,
+            /Only the subscriber's own wallet cancels, never the merchant, in the dashboard or anywhere else/,
         );
         expect(INSTRUCTIONS).toMatch(
             /Mesub never holds the money, so there is no refund through Mesub/,
@@ -100,7 +100,7 @@ describe.each([
         expect(tools[0]?.description?.length).toBeGreaterThan(40);
     });
 
-    it('the tool list grows by at most 54000 characters', async () => {
+    it('the tool list grows by at most 46200 characters', async () => {
         const { tools } = await client.listTools();
 
         // JSON.stringify of the `tools` of tools/list as v0.1.2 served it: every client
@@ -112,10 +112,10 @@ describe.each([
         // the buyers a take-out keeps (backend #860), 1000 more for an offer's logo and
         // missing payout account, a sale's dollars, and what no tool does to an offer,
         // 1000 more for the items a take-out moves with its plan (backend #876), and
-        // 5000 more for free trials in the reads, and 10000 more for setting one
-        // (set_plan_trial, which returns the plan, and what prepare_plan, get_project and
-        // the webhooks say of it).
-        expect(JSON.stringify(tools).length).toBeLessThanOrEqual(V0_1_2 + 54000);
+        // 5000 more for free trials in the reads, and 2200 more for setting one: 1715 for
+        // set_plan_trial, which returns the length and not the plan, 362 for `trials` in
+        // get_project, and three event names in three tools. 46 145 measured.
+        expect(JSON.stringify(tools).length).toBeLessThanOrEqual(V0_1_2 + 46200);
     });
 
     it('calls ping through to the public /health of the Mesub API, with no credential', async () => {

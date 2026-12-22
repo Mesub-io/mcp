@@ -47,9 +47,7 @@ export const createWebhook = defineTool({
                 'access, sent only when it changes. `subscription.paused` / ' +
                 "`subscription.unpaused`: a seat parked over the project's tier cap or brought " +
                 'back, never a pause the subscriber asked for. `subscription.ended` also comes ' +
-                'when a cancellation reaches its end. `subscription.trial_ending` comes three ' +
-                'days before a free trial ends, `subscription.trial_converted` with its first ' +
-                'payment, `subscription.trial_not_converted` when it ended with none.',
+                'when a cancellation reaches its end.',
         ),
         enabled: z
             .boolean()

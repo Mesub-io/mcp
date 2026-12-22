@@ -2,14 +2,17 @@ import * as z from 'zod';
 
 import type { MesubClient, Scope } from '../mesub/client.js';
 import { MesubApiError } from '../mesub/errors.js';
-import { TRIAL_EVENTS, type EndpointEvent } from '../mesub/schemas.js';
-import { plural } from '../text.js';
+import {
+    MAX_REASON_LENGTH,
+    TRIAL_EVENTS,
+    type AgentPlan,
+    type EndpointEvent,
+} from '../mesub/schemas.js';
+import { plural, quoted } from '../text.js';
 import { ToolRefusal } from './result.js';
 
-/** The longest free trial Mesub gives, on any plan. */
-export const MAX_TRIAL_DAYS = 730;
-
-export const trialLength = z.number().int().min(1).max(MAX_TRIAL_DAYS);
+/** 730 days: the longest free trial Mesub gives, on any plan. */
+export const trialLength = z.number().int().min(1).max(730);
 
 /**
  * What an API says of free trials (`usage.trials` of a project): what one
@@ -74,6 +77,15 @@ export function checkoutNeeds(requires: Record<string, string>): string {
         'one, nobody new can subscribe to the plan.'
     );
 }
+
+/** Said only when it is so: that nobody can start the trial a plan holds, and why, by Mesub. */
+export const notStarted = ({
+    trialDays,
+    trialPolicy,
+}: Pick<AgentPlan, 'trialDays' | 'trialPolicy'>) =>
+    trialDays === null || trialPolicy?.honoured !== false
+        ? ''
+        : ` Nobody can start its free trial now: ${quoted(trialPolicy.reason ?? 'Mesub does not say why.', MAX_REASON_LENGTH)}.`;
 
 /** What a trial of `days` gives, after a subject: "A new subscriber". */
 export const givesTrial = (days: number) =>

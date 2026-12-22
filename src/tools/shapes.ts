@@ -236,8 +236,7 @@ export const stopReason = (upper = false) => {
                 `tier, the last day to pay the missed payment passed. ${word(STOP_REASONS[2])}: ` +
                 'the wallet closed for good the account that lets Mesub charge it; nobody can ' +
                 'charge it again, and the subscriber cannot come back on it, only close it. ' +
-                `${word(STOP_REASONS[3])}: the merchant stopped it, and lets the subscriber back ` +
-                'or not; still said once the ' +
+                `${word(STOP_REASONS[3])}: the merchant stopped it, still said once the ` +
                 `subscriber cancels it (${word('cancelled')}). ` +
                 `${word(STOP_REASONS[4])}: the subscriber resumed it in their wallet after its ` +
                 'free trial; nothing is charged. ' +
@@ -394,14 +393,8 @@ export const planOutput = z.object({
     period_display: z
         .string()
         .describe('The period in words, such as "every month (30 days)". Quote this one.'),
-    trial_days: z
-        .number()
-        .nullable()
-        .describe('Days a new subscriber has free before the first charge. Null: no trial.'),
-    trial_policy: z
-        .object({ honoured: z.boolean(), reason: z.string().nullable() })
-        .nullable()
-        .describe('Whether somebody new can start that trial now, and why not.'),
+    // Undescribed, like what a rule of one tool says already: this shape is in five results.
+    trial_days: z.number().nullable(),
     ends_at: nullableDate.describe(
         'Null: no end date. Else nobody has access after it, and subscriptions end there. ' +
             'An instant to the second, not a day.',

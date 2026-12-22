@@ -35,8 +35,7 @@ export const listSubscriptions = defineTool({
             .enum(SUBSCRIPTION_BUCKETS)
             .optional()
             .describe(
-                'Which ones: `all` (when left out), `active`, `trialing` (in a free trial, ' +
-                    'nothing paid yet), `late` (a payment missed, still ' +
+                'Which ones: `all` (when left out), `active`, `trialing`, `late` (a payment missed, still ' +
                     'retried), `stopped` (no longer charged: `stop_reason` says why), ' +
                     '`cancelled`, or `new` (subscribed within `days`).',
             ),

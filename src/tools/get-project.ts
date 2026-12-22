@@ -37,9 +37,8 @@ export const getProject = defineTool({
                 .object({ requires: z.record(z.string(), z.string()) })
                 .nullable()
                 .describe(
-                    'Whether a plan can be given a free trial (`set_plan_trial`). `requires`: ' +
-                        "the oldest packages the merchant's checkout must run to start one. " +
-                        'Null: none can be set for now.',
+                    "`requires`: what the merchant's checkout must run, at least, for a free " +
+                        'trial. Null: none can be set for now.',
                 ),
             by_plan: z.array(
                 z.object({

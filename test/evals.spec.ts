@@ -67,7 +67,6 @@ const CONFUSABLE: [string, string][] = [
     ['update_retry_policy', 'retry_charge'],
     ['update_retry_policy', 'prepare_plan'],
     ['set_plan_trial', 'prepare_plan'],
-    ['set_plan_trial', 'update_retry_policy'],
     ['prepare_plan', 'update_retry_policy'],
     ['prepare_plan', 'list_plans'],
     ['create_webhook', 'update_webhook'],
