@@ -368,6 +368,8 @@ export class MesubClient {
             websiteUrl?: string | undefined;
             retryAttempts?: number | undefined;
             retryDelayMinutes?: number | undefined;
+            /** The free days of a new subscriber. Left out: none, on an API older than trials too. */
+            trialDays?: number | undefined;
             /** The only wallets the plan may pay, locked at signature. Left out: none is locked. */
             destinations?: readonly string[] | undefined;
             /** ISO 8601, UTC. Left out: no end. */
@@ -396,6 +398,18 @@ export class MesubClient {
     ): Promise<RetryPolicyPlan> {
         return this.#agent('PATCH', `/agent/plans/${pathSegment(planId)}/retry-policy`, scope, {
             body: policy,
+            schema: retryPolicyPlanSchema,
+        });
+    }
+
+    /** `PATCH /agent/plans/:id/trial`. Null removes the trial. */
+    setPlanTrial(
+        planId: string,
+        trialDays: number | null,
+        scope: Scope = {},
+    ): Promise<RetryPolicyPlan> {
+        return this.#agent('PATCH', `/agent/plans/${pathSegment(planId)}/trial`, scope, {
+            body: { trialDays },
             schema: retryPolicyPlanSchema,
         });
     }

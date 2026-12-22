@@ -33,6 +33,14 @@ export const getProject = defineTool({
             subscribers: metered.describe('Distinct wallets over every plan.'),
             offers: metered.nullable().describe('One-time offers, active and prepared.'),
             purchases: metered.nullable().describe('Paid one-time purchases, in all.'),
+            trials: z
+                .object({ requires: z.record(z.string(), z.string()) })
+                .nullable()
+                .describe(
+                    'Whether a plan can be given a free trial (`set_plan_trial`). `requires`: ' +
+                        "the oldest packages the merchant's checkout must run to start one. " +
+                        'Null: none can be set for now.',
+                ),
             by_plan: z.array(
                 z.object({
                     plan_id: z.string(),
@@ -73,6 +81,7 @@ export const getProject = defineTool({
                 project: projectOut(project),
                 usage: {
                     ...snake(usage),
+                    trials: usage.trials ?? null,
                     by_plan: snake(byPlan.kept),
                     by_plan_truncated: byPlan.truncated,
                 },

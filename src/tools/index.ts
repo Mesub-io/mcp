@@ -39,6 +39,7 @@ import { failure, ProjectMismatch, success, ToolRefusal } from './result.js';
 import { retryCharge } from './retry-charge.js';
 import { searchDocs } from './search-docs.js';
 import { sendTestWebhook } from './send-test-webhook.js';
+import { setPlanTrial } from './set-plan-trial.js';
 import { updateProject } from './update-project.js';
 import { updateRetryPolicy } from './update-retry-policy.js';
 import { updateWebhook } from './update-webhook.js';
@@ -97,6 +98,7 @@ export const TOOLS: readonly AnyTool[] = [
     // What changes it.
     updateProject,
     updateRetryPolicy,
+    setPlanTrial,
     retryCharge,
     createWebhook,
     updateWebhook,

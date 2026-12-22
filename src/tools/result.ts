@@ -61,6 +61,21 @@ interface Refused {
     requestId?: string | null;
 }
 
+/** A free trial of a length the plan cannot give, its own or one new terms no longer fit. */
+function trialAdvice({ code }: Refused, tool?: string): string | undefined {
+    if (code !== 'trial_length_unavailable') return undefined;
+    if (tool === 'update_retry_policy') {
+        return (
+            'Nothing was changed. Ask the merchant whether to change or remove the free trial of ' +
+            'the plan first, which `set_plan_trial` does, or to keep the retries as they are.'
+        );
+    }
+    return (
+        `${tool === 'prepare_plan' ? 'Nothing was prepared.' : 'Nothing was changed.'} Ask the ` +
+        'merchant which of the lengths that message names they want, if any: never pick one.'
+    );
+}
+
 /** What only the merchant can do about a plan that was not prepared, and what the agent can. */
 function prepareAdvice({ code, status, walletUrl }: Refused): string | undefined {
     if (code === 'wallet_required') {
@@ -309,6 +324,8 @@ export function adviceFor(refusal: Refused, tool?: string): string {
     const project = Object.hasOwn(PROJECT_ADVICE, code) ? PROJECT_ADVICE[code] : undefined;
     if (project !== undefined) return project;
 
+    const trial = trialAdvice(refusal, tool);
+    if (trial !== undefined) return trial;
     const prepare =
         tool === 'prepare_plan'
             ? prepareAdvice(refusal)
@@ -358,6 +375,7 @@ const TOOL_FIELDS: Record<string, string> = {
     periodHours: 'period_hours',
     retryAttempts: 'retry_attempts',
     retryDelayMinutes: 'retry_delay_minutes',
+    trialDays: 'trial_days',
     websiteUrl: 'website_url',
 };
 
@@ -369,7 +387,7 @@ export function inToolWords(message: string): string {
     return message
         .replace(/^ThrottlerException:\s*Too Many Requests\.?$/i, 'Too many requests.')
         .replace(
-            /\b(endsAt|periodHours|retryAttempts|retryDelayMinutes|websiteUrl)\b/g,
+            /\b(endsAt|periodHours|retryAttempts|retryDelayMinutes|trialDays|websiteUrl)\b/g,
             (field) => TOOL_FIELDS[field] ?? field,
         );
 }

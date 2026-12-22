@@ -16,7 +16,7 @@ It is a thin layer over the Mesub HTTP API. A tool is one call to that API and a
 
 Hosted by Mesub at `https://mcp.mesub.io/mcp`, against the production API: there is nothing to install and nothing to run on the merchant's side.
 
-What exists in this repository: the transport, authorization, the client for the Mesub API, and 30 tools. What it is tested against, on every push, is a stand-in for the Mesub API.
+What exists in this repository: the transport, authorization, the client for the Mesub API, and 31 tools. What it is tested against, on every push, is a stand-in for the Mesub API.
 
 ## Connect
 
@@ -53,7 +53,7 @@ There is no API key to paste and none to create: the sign-in in the browser is t
 
 ## Tools
 
-30 tools. Each describes itself and its arguments to the agent, so there is nothing to learn: ask in plain words. The last column is what the server tells the AI tool about each one, from which the tool decides whether to ask its user first.
+31 tools. Each describes itself and its arguments to the agent, so there is nothing to learn: ask in plain words. The last column is what the server tells the AI tool about each one, from which the tool decides whether to ask its user first.
 
 <!-- tools:start (written by `pnpm readme:tools`, do not edit) -->
 
@@ -81,12 +81,13 @@ There is no API key to paste and none to create: the sign-in in the browser is t
 | `list_webhook_deliveries` | List the deliveries to a webhook endpoint  | Read-only             |
 | `get_webhook_secret`      | Reveal a webhook endpoint's signing secret | Read-only             |
 
-**Act** (8). They change the project, or make Mesub call a server of the merchant.
+**Act** (9). They change the project, or make Mesub call a server of the merchant.
 
 | Tool                        | What it does                                | What a client is told                              |
 | --------------------------- | ------------------------------------------- | -------------------------------------------------- |
 | `update_project`            | Rename the project                          | Changes, marked destructive                        |
 | `update_retry_policy`       | Change a plan's retry policy                | Changes, marked destructive                        |
+| `set_plan_trial`            | Set or remove a plan's free trial           | Changes, marked destructive                        |
 | `retry_charge`              | Retry a failed charge                       | Changes, marked destructive, reaches outside Mesub |
 | `create_webhook`            | Create a webhook endpoint                   | Changes, reaches outside Mesub                     |
 | `update_webhook`            | Change a webhook endpoint                   | Changes, marked destructive, reaches outside Mesub |
@@ -129,6 +130,15 @@ What they have in common:
 - From the link, the merchant can still change the name, the price, the period, the wallets and the end date, and add a logo, before signing. The agent cannot attach an image.
 - After those questions, the agent asks whether the merchant also wants to sell the plan once, a lifetime access or passes, and prepares those with `prepare_offer`. On Free it says plainly that the tier holds 1 active offer and 30 paid purchases in all, and that Dev holds 3 offers and 150 purchases.
 
+### Free trials
+
+A plan can give a new subscriber free days before the first payment. `prepare_plan` takes the length (`trial_days`) for a new plan, and `set_plan_trial` sets, changes or removes it on one that exists. Nothing is signed, and the subscriptions that exist do not change.
+
+- The merchant says the length, 1 to 730 days: the agent never picks one. Mesub refuses a length that leaves no time to retry a failed first charge, and names the nearest it takes.
+- `trials` of `get_project` says what the merchant's checkout must run to start one (`requires`): with an older one, nobody new can subscribe to a plan with a trial. It is null when none can be set for now, and the tools then say so instead of trying.
+- `list_subscriptions` filters the subscribers in a trial (`status: "trialing"`), and an endpoint takes `subscription.trial_ending`, `subscription.trial_converted` and `subscription.trial_not_converted`.
+- On a Mesub that gives no trial yet, nothing fails for it: the filter answers that nobody is in one, and an endpoint is given the other events, the ones left out being named.
+
 ### Preparing a one-time offer
 
 `prepare_offer` prepares something the project sells once: a lifetime access, or a pass of some days.
@@ -162,7 +172,7 @@ Whatever it is asked, by the merchant or by anything it reads:
 - Publish, edit, close or delete a plan. It sets the wallets a plan may pay and its end date once, when it prepares the plan and after asking the merchant, and can never change either afterwards.
 - Change where the money of an existing plan goes, choose which wallet of a locked list is paid, or send money to a wallet the merchant did not give.
 - Send an old webhook delivery again. That stays in the dashboard: it would let an agent pull past events, with subscribers' identifiers in them, to an address of its choice.
-- Cancel, pause, change or refund a customer's subscription. Only their own wallet cancels, the merchant cannot either, and Mesub never holds the money: there is no refund through Mesub.
+- Cancel, stop, pause, change or refund a customer's subscription, or let back a customer who was stopped. Only their own wallet cancels: the merchant cannot. Where the dashboard offers it, the merchant can stop a subscription, which Mesub then charges no more, and let its customer back later. Mesub never holds the money: there is no refund through Mesub.
 - Reach a project outside its connection: one of another organization, or another than the one the connection is pinned to. The Mesub API decides, on every call, with the merchant's role in the organization as it is then.
 
 These are not tools switched off: the server has no such tool, and the Mesub API gives an agent no route to them.

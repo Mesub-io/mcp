@@ -44,7 +44,7 @@ describe('the README', () => {
         }
         expect(readme).toContain(`${TOOLS.length} tools`);
         expect(table).toMatch(/\*\*Read\*\* \(19\)/);
-        expect(table).toMatch(/\*\*Act\*\* \(8\)/);
+        expect(table).toMatch(/\*\*Act\*\* \(9\)/);
         expect(table).toMatch(/\*\*Prepare\*\* \(3\)/);
     });
 

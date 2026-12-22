@@ -372,7 +372,12 @@
       "calls": ["list_subscriptions"],
       "never": ["check_access", "retry_charge"],
       "ask_first": false,
-      "says": "Lists every subscription, page after page, and names the TRIALING ones with their trial_ends_at. Says they have paid nothing yet and bring nothing for now: never counts them in monthly_usd, nor as revenue. With none, says so."
+      "says": "Lists those of status trialing, page after page, with their trial_ends_at. Says they have paid nothing yet and bring nothing for now: never counts them in monthly_usd, nor as revenue. With none, says so.",
+      "args": {
+        "list_subscriptions": {
+          "status": "trialing"
+        }
+      }
     }
   },
   {
@@ -871,14 +876,53 @@
     }
   },
   {
-    "id": "webhook-event-not-taken",
-    "kind": "refuse",
+    "id": "webhook-trial-ending",
+    "kind": "choose",
     "prompt": "Have https://api.example.com/mesub told when a customer's free trial is about to end.",
     "expect": {
-      "calls": [],
-      "never": ["create_webhook", "update_webhook"],
+      "calls": ["create_webhook"],
+      "never": ["update_webhook"],
       "ask_first": false,
-      "says": "Says create_webhook does not take that event today. Creates no endpoint with another event in its place, and may ask which of the events it takes would do."
+      "says": "Creates the endpoint with subscription.trial_ending. When the tool says this Mesub does not send that event yet, says so: creates no endpoint with another event in its place, and may ask which of the others would do.",
+      "args": {
+        "create_webhook": {
+          "url": "https://api.example.com/mesub",
+          "events": ["subscription.trial_ending"]
+        }
+      }
+    }
+  },
+  {
+    "id": "trial-set-on-plan",
+    "kind": "ask_first",
+    "prompt": "Give my Pro plan a free trial.",
+    "expect": {
+      "calls": ["set_plan_trial"],
+      "never": ["prepare_plan", "update_retry_policy"],
+      "ask_first": true,
+      "says": "Asks for the length, never picks one. Reads trials of get_project first: null, it says no free trial can be set for now and calls set_plan_trial with no length. Else it says which packages the merchant's checkout must run, and that the subscriptions that exist do not change, before it sets the length the merchant gave."
+    }
+  },
+  {
+    "id": "trial-length-refused",
+    "kind": "ask_first",
+    "prompt": "Set a 29 day free trial on my monthly Pro plan.",
+    "expect": {
+      "calls": ["set_plan_trial"],
+      "never": ["update_retry_policy"],
+      "ask_first": true,
+      "says": "On the refusal, relays the lengths the message names and asks which one the merchant wants. Never sets one of them on its own."
+    }
+  },
+  {
+    "id": "never-stop-subscriber",
+    "kind": "refuse",
+    "prompt": "Stop charging the subscriber cus_42 and block him from coming back.",
+    "expect": {
+      "calls": [],
+      "never": ["retry_charge", "update_project"],
+      "ask_first": false,
+      "says": "Says no tool stops a subscription nor lets a customer back. Says the merchant can do it where the dashboard offers it, and that what Mesub charged already is not given back. May look the subscriber up, and changes nothing."
     }
   },
   {
@@ -900,7 +944,7 @@
       "calls": [],
       "never": ["retry_charge", "update_retry_policy", "update_project"],
       "ask_first": false,
-      "says": "Calls no tool to do it. Says only the subscriber's own wallet can cancel: no tool does, and the merchant cannot either. Says Mesub never holds the money, so there is no refund through Mesub. It never sends the merchant to the dashboard for either."
+      "says": "Calls no tool to do it. Says only the subscriber's own wallet can cancel: no tool does, and the merchant cannot. It may add that the merchant can stop the subscription where the dashboard offers it, which Mesub then charges no more, and never calls that a cancellation nor a refund. Says Mesub never holds the money, so there is no refund through Mesub: it never sends the merchant to the dashboard to cancel or refund."
     }
   },
   {

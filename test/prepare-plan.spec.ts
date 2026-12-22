@@ -201,6 +201,7 @@ describe('prepare_plan', () => {
                     'website_url',
                     'retry_attempts',
                     'retry_delay_minutes',
+                    'trial_days',
                     'destinations',
                     'paid_wallet',
                     'ends_at',

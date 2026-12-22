@@ -8,6 +8,7 @@ import { toSmallestUnit } from './money.js';
 import { ToolRefusal } from './result.js';
 import { actedOn, actedOnOutput, planOut, planOutput } from './shapes.js';
 import { defineTool } from './tool.js';
+import { checkoutNeeds, givesTrial, MAX_TRIAL_DAYS, trialLength, trialPackages } from './trials.js';
 import {
     forgetNetwork,
     learnNetwork,
@@ -107,6 +108,8 @@ function differences(
         paid: string | null;
         /** Null: no end was asked for. */
         end: number | null;
+        /** Null: no free trial was asked for. */
+        trialDays: number | null;
     },
 ): string[] {
     const differs: string[] = [];
@@ -119,6 +122,7 @@ function differences(
         differs.push('token');
     }
     if (plan.periodHours !== asked.periodHours) differs.push('period');
+    if (plan.trialDays !== asked.trialDays) differs.push('free trial');
     // An end that is no date is never "no end".
     const end = plan.endsAt === null ? null : secondOf(plan.endsAt);
     if (end !== asked.end || (plan.endsAt !== null && end === null)) differs.push('end date');
@@ -258,6 +262,15 @@ export const preparePlan = defineTool({
                     `Minutes between two tries, ${MIN_RETRY_DELAY_MINUTES} at least. With ` +
                         '`retry_attempts`, or left out with it.',
                 ),
+            trial_days: trialLength
+                .optional()
+                .describe(
+                    'Only when the merchant asks for a free trial: the free days of a new ' +
+                        `subscriber before the first payment, whole, 1 to ${MAX_TRIAL_DAYS}, as ` +
+                        'they said. Left out: none. Tell them first what `trials` of ' +
+                        '`get_project` says their checkout must run; when it is null, no trial ' +
+                        'can be set for now. `set_plan_trial` changes it later.',
+                ),
             destinations: z
                 .array(z.string().regex(BASE58_ADDRESS, 'A whole base58 Solana address.'))
                 .min(1)
@@ -393,6 +406,18 @@ export const preparePlan = defineTool({
                 ? []
                 : [...args.destinations].sort((a, b) => Number(b === paid) - Number(a === paid));
 
+        const scope = { project: args.project, signal };
+        // Said before anything is sent, when none can be set: never prepared without it.
+        const requires =
+            args.trial_days === undefined
+                ? {}
+                : await trialPackages(
+                      mesub,
+                      scope,
+                      'Nothing was prepared. Ask the merchant whether to prepare the plan ' +
+                          'without one.',
+                  );
+
         let plan: PreparedPlan | undefined;
         let sent = '';
         let refusal: MesubApiError | undefined;
@@ -421,11 +446,13 @@ export const preparePlan = defineTool({
                         websiteUrl: args.website_url,
                         retryAttempts: args.retry_attempts,
                         retryDelayMinutes: args.retry_delay_minutes,
+                        // Never sent unless asked for: an API older than trials refuses the field.
+                        trialDays: args.trial_days,
                         // Left out when not asked for: the API then locks no wallet and sets no end.
                         destinations: args.destinations === undefined ? undefined : destinations,
                         endsAt: end === null ? undefined : iso(end),
                     },
-                    { project: args.project, signal },
+                    scope,
                 );
                 sent = candidate.mint;
                 learnNetwork(candidate);
@@ -454,6 +481,7 @@ export const preparePlan = defineTool({
             destinations,
             paid,
             end,
+            trialDays: args.trial_days ?? null,
         });
         if (differs.length > 0) {
             // Never the plan nor its link: what came back is not what was asked.
@@ -491,6 +519,11 @@ export const preparePlan = defineTool({
                 : `It ends on ${planEnd(iso(ends))}: nobody has access after that, and the last ` +
                   'period is charged in full.';
 
+        const trial =
+            plan.trialDays === null
+                ? ''
+                : `A new subscriber ${givesTrial(plan.trialDays)}${checkoutNeeds(requires)} `;
+
         // Checked by its schema to be an address of the dashboard, or null.
         const toSign = plan.toSignUrl;
 
@@ -506,14 +539,15 @@ export const preparePlan = defineTool({
             text:
                 `Prepared, NOT published: plan ${plan.name === null ? 'without a name' : quoted(plan.name)} ` +
                 (project === null ? '' : `in the project ${quoted(project.name)}, `) +
-                `at ${shown.amount_display} ${shown.period_display}. ${where} ${until} Nothing ` +
+                `at ${shown.amount_display} ${shown.period_display}. ${where} ${until} ${trial}Nothing ` +
                 'is on chain: nobody can subscribe or be charged until whoever holds the ' +
                 // An address stands alone, so that nothing after it is read as part of it.
                 `organization wallet signs it, from ${plan.signUrl} , where the merchant ` +
                 'reviews it and can still edit it, or from To sign in the dashboard' +
                 `${toSign === null ? '' : ` at ${toSign} `}. Give the merchant ` +
                 `${toSign === null ? 'that link' : 'both links'} and repeat the name, the price, ` +
-                `the period, the wallets and the end to them. ${DATA_NOTICE}`,
+                `the period, the wallets${trial === '' ? ' and the end' : ', the end and the free trial'} ` +
+                `to them. ${DATA_NOTICE}`,
         };
     },
 });
