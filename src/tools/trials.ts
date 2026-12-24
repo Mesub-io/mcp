@@ -87,11 +87,11 @@ export const notStarted = ({
         ? ''
         : ` Nobody can start its free trial now: ${quoted(trialPolicy.reason ?? 'Mesub does not say why.', MAX_REASON_LENGTH)}.`;
 
-/** Said once a plan gives a trial. It promises none per customer: the plan's own goes by wallet. */
+/** Said once a plan gives a trial: one for a customer, whom Mesub knows by wallet and by that id. */
 export const SEND_EXTERNAL_ID =
     ' Check that the app sends `external_id`, its own id for the customer, with every checkout: ' +
-    'Mesub sees only wallets, and that id is what keeps out a customer the merchant stopped who ' +
-    "comes back with another wallet (the plan's trial stays one per wallet, with or without it).";
+    'without it, another wallet is another customer, who gets a second free trial, and whom a ' +
+    'stop by the merchant does not keep out.';
 
 /** What a trial of `days` gives, after a subject: "A new subscriber". */
 export const givesTrial = (days: number) =>

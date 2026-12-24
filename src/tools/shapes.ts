@@ -139,7 +139,7 @@ export const trialEndsAt = z
     .string()
     .nullable()
     .describe(
-        'When its free trial ends, or ended: nothing is charged before, and a date here never ' +
+        'When its free trial ends, or ended: Mesub charges nothing before, and a date here never ' +
             'means it paid. Null: no trial.',
     );
 
@@ -239,7 +239,7 @@ export const stopReason = (upper = false) => {
                 `${word(STOP_REASONS[3])}: the merchant stopped it, still said once the ` +
                 `subscriber cancels it (${word('cancelled')}). ` +
                 `${word(STOP_REASONS[4])}: the subscriber resumed it in their wallet after its ` +
-                'free trial; nothing is charged. ' +
+                'free trial; Mesub charges nothing. ' +
                 'Null otherwise, and on one stopped before Mesub recorded why. Any ' +
                 'other value is one Mesub added since: report it as it is.',
         );
