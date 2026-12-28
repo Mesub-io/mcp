@@ -133,12 +133,11 @@ describe('free trials, set by an agent', () => {
             expect(sentence(result)).toContain('@mesub/node 0.3.0 and @mesub/react 0.2.0');
         });
 
-        it('has the app send external_id with a trial set, from both tools, and promises no trial per customer', async () => {
+        it('has the app send external_id with a trial set, from both tools, and says what is lost without it', async () => {
             const reminder =
                 'Check that the app sends `external_id`, its own id for the customer, with every ' +
-                'checkout: Mesub sees only wallets, and that id is what keeps out a customer the ' +
-                "merchant stopped who comes back with another wallet (the plan's trial stays one " +
-                'per wallet, with or without it).';
+                'checkout: without it, another wallet is another customer, who gets a second free ' +
+                'trial, and whom a stop by the merchant does not keep out.';
             const says = async (trialDays: number | null, tool: string, args: object) => {
                 mesub({ requires: REQUIRES }, (route) =>
                     route === 'POST /agent/plans'
