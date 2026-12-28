@@ -131,11 +131,14 @@ describe.each([
         expect(data.results.map((hit) => hit.score)).toEqual(
             data.results.map((hit) => hit.score).sort((a, b) => b - a),
         );
-        expect(data.results[0]).toMatchObject({
-            title: titleOf('/docs/access'),
-            url: expect.stringMatching(/^https:\/\/docs\.mesub\.io\/docs\/access(#|$)/),
-            passage: expect.stringContaining('hasAccess'),
-        });
+        // One of the first two: a short section of the quickstart says it as much.
+        expect(data.results.slice(0, 2)).toContainEqual(
+            expect.objectContaining({
+                title: titleOf('/docs/access'),
+                url: expect.stringMatching(/^https:\/\/docs\.mesub\.io\/docs\/access(#|$)/),
+                passage: expect.stringContaining('hasAccess'),
+            }),
+        );
 
         // One sentence written from the count, then the same data, as `ping` answers.
         expect(text(result)).toBe(
