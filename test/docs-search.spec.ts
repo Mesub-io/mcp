@@ -282,7 +282,7 @@ describe('DocsSearch, on the Mesub docs', () => {
 
     it.each([
         'kubernetes ingress',
-        'refund an invoice with stripe',
+        'kerberos ldap federation',
         'zzzz qqqq',
         'what is the',
         '!!! ???',

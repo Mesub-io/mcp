@@ -175,7 +175,8 @@ export interface SearchHit {
 
 /** One written word of the query: the terms it may be found as, and what each is worth. */
 interface QueryWord {
-    alternatives: { term: string; weight: number }[];
+    /** `part`: one of the words an identifier is made of. */
+    alternatives: { term: string; weight: number; part?: boolean }[];
 }
 
 /** An index made ready to search. Built once, read by every search, never written to. */
@@ -233,13 +234,20 @@ export class DocsSearch {
 
         const scores = new Map<number, { score: number; matched: number }>();
         for (const word of asked) {
-            // A word found several ways counts once, for its best way.
+            // A word found several ways counts once, for its best way. The words an
+            // identifier is made of add to it: every example of code may say
+            // `MESUB_API_KEY`, the page about it is also named after an API key.
             const best = new Map<number, number>();
-            for (const { term, weight } of word.alternatives) {
+            const made = new Map<number, number>();
+            for (const { term, weight, part } of word.alternatives) {
                 for (const [section, said] of this.#postings.get(term) ?? []) {
                     const value = weight * this.#idf(term) * said;
-                    best.set(section, Math.max(best.get(section) ?? 0, value));
+                    if (part) made.set(section, (made.get(section) ?? 0) + value);
+                    else best.set(section, Math.max(best.get(section) ?? 0, value));
                 }
+            }
+            for (const [section, value] of made) {
+                best.set(section, (best.get(section) ?? 0) + value);
             }
             for (const [section, value] of best) {
                 const entry = scores.get(section) ?? { score: 0, matched: 0 };
@@ -311,7 +319,8 @@ export class DocsSearch {
                     this.#postings.has(term),
                 );
                 if (known.length > 0) {
-                    for (const term of new Set(known)) alternatives.push({ term, weight });
+                    const part = token.kind === 'part';
+                    for (const term of new Set(known)) alternatives.push({ term, weight, part });
                 } else if (token.kind !== 'part') {
                     alternatives.push(...this.#forgiven(token.surface, weight));
                 }
