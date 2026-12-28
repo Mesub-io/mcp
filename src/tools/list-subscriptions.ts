@@ -1,5 +1,6 @@
 import * as z from 'zod';
 
+import { MesubApiError } from '../mesub/errors.js';
 import { SUBSCRIPTION_BUCKETS } from '../mesub/schemas.js';
 import { DATA_NOTICE, plural } from '../text.js';
 import { MAX_DAYS, planFilter, projectInput, searchInput } from './inputs.js';
@@ -34,10 +35,9 @@ export const listSubscriptions = defineTool({
             .enum(SUBSCRIPTION_BUCKETS)
             .optional()
             .describe(
-                'Which ones: `all` (when left out), `active`, `late` (a payment missed, still ' +
+                'Which ones: `all` (when left out), `active`, `trialing`, `late` (a payment missed, still ' +
                     'retried), `stopped` (no longer charged: `stop_reason` says why), ' +
-                    '`cancelled`, or `new` (subscribed within `days`). None picks the TRIALING ' +
-                    'ones alone.',
+                    '`cancelled`, or `new` (subscribed within `days`).',
             ),
         q: searchInput(
             "Part of a wallet address, the start of the merchant's own id for the customer " +
@@ -99,10 +99,21 @@ export const listSubscriptions = defineTool({
         openWorldHint: false,
     },
     handler: async ({ project, plan_id, status, q, days, page, limit }, { mesub, signal }) => {
-        const found = await mesub.subscriptions(
-            { plan: plan_id, status, q, days, page, limit },
-            { project, signal },
-        );
+        const read = (bucket: typeof status) =>
+            mesub.subscriptions(
+                { plan: plan_id, status: bucket, q, days, page, limit },
+                { project, signal },
+            );
+        let noTrials = false;
+        const found = await read(status).catch(async (error: unknown) => {
+            const refused = error instanceof MesubApiError && error.status === 400;
+            if (status !== 'trialing' || !refused) throw error;
+            // The same question without the filter: taken, the filter was what an API older
+            // than trials refused, and nobody is in one. Refused too, that refusal is relayed.
+            const all = await read(undefined);
+            noTrials = true;
+            return { ...all, rows: [], total: 0 };
+        });
         const more = found.page * found.limit < found.total;
         const blocked = found.rows.filter((row) => row.blockedSince !== null).length;
         const trials = found.rows.filter((row) => row.status === 'TRIALING').length;
@@ -127,6 +138,7 @@ export const listSubscriptions = defineTool({
                 (more ? `More exist: call again with page ${found.page + 1}.` : 'No more pages.') +
                 ` In the project: ${found.counts.late} late, ${found.counts.stopped} stopped` +
                 `${found.counts.trialing ? `, ${found.counts.trialing} in a free trial` : ''}.` +
+                `${noTrials ? ' This Mesub gives no free trial yet: nobody is in one.' : ''}` +
                 `${trials === 0 ? '' : ` On this page: ${trials} in a free trial, nothing paid yet.`}` +
                 `${blocked === 0 ? '' : ` On this page: ${blocked} with charges blocked, not by the subscriber: see \`blocked_reason\`.`} ` +
                 DATA_NOTICE,

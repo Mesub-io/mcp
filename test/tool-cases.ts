@@ -211,6 +211,17 @@ export const CASES: ToolCase[] = [
         answer: answers.retriedPolicyPlan,
     },
     {
+        // Removed: the one call. A length asks first whether one can be set (trials.spec.ts).
+        tool: 'set_plan_trial',
+        args: { plan_id: PLAN_ID, trial_days: null },
+        method: 'PATCH',
+        pathname: `/agent/plans/${PLAN_ID}/trial`,
+        query: {},
+        body: { trialDays: null },
+        status: 200,
+        answer: answers.retriedPolicyPlan,
+    },
+    {
         tool: 'retry_charge',
         args: { subscription_id: SUBSCRIPTION_ID },
         method: 'POST',
@@ -348,6 +359,7 @@ export const CASES: ToolCase[] = [
 export const ECHOED = [
     'update_project',
     'update_retry_policy',
+    'set_plan_trial',
     'retry_charge',
     'create_webhook',
     'update_webhook',
@@ -390,6 +402,7 @@ export const ANNOTATIONS: Record<string, [boolean, boolean, boolean, boolean]> =
     list_webhook_deliveries: [true, false, true, false],
     update_project: [false, true, true, false],
     update_retry_policy: [false, true, true, false],
+    set_plan_trial: [false, true, true, false],
     retry_charge: [false, true, false, true],
     create_webhook: [false, false, false, true],
     update_webhook: [false, true, true, true],

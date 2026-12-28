@@ -153,7 +153,7 @@ describe('hardening', () => {
 
     it('covers every tool the server has', () => {
         expect(EVERY.map((entry) => entry.tool)).toEqual(TOOLS.map((tool) => tool.name));
-        expect(EVERY).toHaveLength(30);
+        expect(EVERY).toHaveLength(31);
     });
 
     describe('text somebody else wrote, in every field of every answer', () => {
@@ -226,7 +226,9 @@ describe('hardening', () => {
                 expect(text(result), entry.tool).not.toMatch(/^Mesub error/);
                 expect(result.isError).toBeFalsy();
                 expect(sentence(result)).not.toContain('BRAND_NEW_VALUE');
-                if (JSON.stringify(drifted) !== JSON.stringify(entry.answer)) {
+                // `set_plan_trial` returns the length alone, and no value of any list.
+                const returned = entry.tool !== 'set_plan_trial';
+                if (returned && JSON.stringify(drifted) !== JSON.stringify(entry.answer)) {
                     expect(JSON.stringify(result.structuredContent)).toContain('BRAND_NEW_VALUE');
                 }
             },

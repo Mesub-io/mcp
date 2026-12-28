@@ -69,11 +69,13 @@ export const ROLES = ['OWNER', 'ADMIN', 'MEMBER'] as const;
 export const PULL_OUTCOMES = ['PAID', 'SKIPPED', 'REJECTED', 'BLOCKED'] as const;
 /**
  * The filters an agent may send: those the Mesub API takes, which refuses any
- * other. `trialing` joins them once it does; its count is read already.
+ * other. An API older than trials refuses `trialing`: `list_subscriptions`
+ * then answers that nobody is in one.
  */
 export const SUBSCRIPTION_BUCKETS = [
     'all',
     'active',
+    'trialing',
     'late',
     'stopped',
     'cancelled',
@@ -130,6 +132,12 @@ export const DELIVERY_STATUSES = ['PENDING', 'DELIVERED', 'FAILED'] as const;
 export const EVENT_GROUPS = ['all', 'payments', 'subscribers', 'account'] as const;
 export const EVENT_BUCKETS = ['day', 'week', 'month'] as const;
 export const OVERVIEW_DAYS = [7, 30, 90] as const;
+/** Those of a free trial. An API older than trials refuses them: see `eventsTaken`. */
+export const TRIAL_EVENTS = [
+    'subscription.trial_ending',
+    'subscription.trial_converted',
+    'subscription.trial_not_converted',
+] as const;
 /** The events an agent may give an endpoint: those the Mesub API takes, which refuses any other. */
 export const ENDPOINT_EVENTS = [
     'subscription.created',
@@ -146,17 +154,14 @@ export const ENDPOINT_EVENTS = [
     'subscription.paused',
     'subscription.unpaused',
     'purchase.paid',
+    ...TRIAL_EVENTS,
 ] as const;
+export type EndpointEvent = (typeof ENDPOINT_EVENTS)[number];
 /**
- * The events this server knows when it reads one. The trial ones join
- * ENDPOINT_EVENTS once the Mesub API sends them, not before.
+ * The events this server knows when it reads one. An event joins this list
+ * first, and ENDPOINT_EVENTS once the Mesub API takes it.
  */
-export const WEBHOOK_EVENTS = [
-    ...ENDPOINT_EVENTS,
-    'subscription.trial_ending',
-    'subscription.trial_converted',
-    'subscription.trial_not_converted',
-] as const;
+export const WEBHOOK_EVENTS = ENDPOINT_EVENTS;
 export const OFFER_STATUSES = ['PREPARED', 'ACTIVE', 'STOPPED', 'ARCHIVED'] as const;
 /** What grants a customer access: a subscription, or a paid one-time purchase. */
 export const ACCESS_SOURCES = ['subscription', 'purchase'] as const;
@@ -362,6 +367,9 @@ export const agentProjectSchema = z.object({
         // One-time offers and paid purchases against the tier. Null from an API older than them.
         offers: metered.nullish().default(null),
         purchases: metered.nullish().default(null),
+        // What a free trial needs of the merchant's checkout, null while none can be set on a
+        // plan. No default: absent is an API older than trials, which takes nothing of theirs.
+        trials: z.object({ requires: z.record(plain, plain) }).nullish(),
         byPlan: z.array(
             z.object({
                 planId: id,
@@ -423,6 +431,11 @@ export const agentPlanSchema = z.object({
     periodHours: z.number(),
     // The free trial of a new subscriber. Null without one, and from an API older than trials.
     trialDays: count.nullish().default(null),
+    // Whether somebody who subscribes now can start it. Null when there is nothing to say of one.
+    trialPolicy: z
+        .object({ honoured: z.boolean(), reason: text(MAX_REASON_LENGTH).nullable() })
+        .nullish()
+        .default(null),
     endsAt: date.nullable(),
     retryAttempts: count.nullable(),
     retryDelayMinutes: count.nullable(),
@@ -446,7 +459,7 @@ export const agentPlanSchema = z.object({
 });
 export type AgentPlan = z.infer<typeof agentPlanSchema>;
 
-/** `PATCH /agent/plans/:id/retry-policy`: the plan, and the project it acted on. */
+/** `PATCH /agent/plans/:id/retry-policy` and `/trial`: the plan, and the project it acted on. */
 export const retryPolicyPlanSchema = agentPlanSchema.extend({ project: projectEcho });
 export type RetryPolicyPlan = z.infer<typeof retryPolicyPlanSchema>;
 

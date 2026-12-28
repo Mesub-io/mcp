@@ -342,6 +342,7 @@ describe('the project tools, in detail', () => {
                     subscribers: { used: 14, cap: null },
                     offers: { used: 1, cap: 3 },
                     purchases: { used: 12, cap: 150 },
+                    trials: null,
                     by_plan: [
                         {
                             plan_id: PLAN_ID,
@@ -987,9 +988,7 @@ describe('the project tools, in detail', () => {
                 });
             });
 
-            it('reads the count of trials, and offers no filter the API would refuse', async () => {
-                await refused('list_subscriptions', { status: 'trialing' });
-
+            it('reads the count of trials', async () => {
                 const { counts } = answers.subscriptionPage;
                 api.answer(200, {
                     ...answers.subscriptionPage,
@@ -2255,15 +2254,9 @@ describe('the project tools, in detail', () => {
             expect(api.projectCalls()[0]?.body).toEqual({ url: HOOK_URL, events });
         });
 
-        it('reads the trial events on an endpoint, and sends none the API would refuse', async () => {
+        it('reads the trial events on an endpoint', async () => {
             const trial = WEBHOOK_EVENTS.filter((event) => event.includes('.trial_'));
             expect(trial).toHaveLength(3);
-            for (const event of trial) {
-                await refused('create_webhook', { url: HOOK_URL, events: [event] });
-                await refused('update_webhook', { webhook_id: WEBHOOK_ID, events: [event] });
-                await refused('send_test_webhook', { webhook_id: WEBHOOK_ID, event });
-            }
-
             api.answer(200, [{ ...answers.webhook, events: trial }]);
             expect((await data('list_webhooks')).webhooks[0].events).toEqual(trial);
         });

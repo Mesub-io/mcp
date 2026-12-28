@@ -4,6 +4,7 @@ import { DATA_NOTICE, plural } from '../text.js';
 import { projectInput } from './inputs.js';
 import { actedOn, actedOnOutput, inProject, webhookOut, webhookOutput } from './shapes.js';
 import { defineTool } from './tool.js';
+import { eventsTaken } from './trials.js';
 import { webhookEvents, webhookId, webhookUrl } from './webhook-inputs.js';
 
 export const updateWebhook = defineTool({
@@ -56,10 +57,12 @@ export const updateWebhook = defineTool({
         openWorldHint: true,
     },
     handler: async ({ webhook_id, url, events, enabled, project: named }, { mesub, signal }) => {
+        const scope = { project: named, signal };
+        const { events: taken, leftOut } = await eventsTaken(events, mesub, scope);
         const { project: echo, ...endpoint } = await mesub.updateWebhook(
             webhook_id,
-            { url, events, enabled },
-            { project: named, signal },
+            { url, events: taken, enabled },
+            scope,
         );
         const project = actedOn(named, echo);
         return {
@@ -69,9 +72,9 @@ export const updateWebhook = defineTool({
                 `Webhook endpoint updated: ${endpoint.enabled ? 'enabled' : 'disabled'}, ` +
                 `${plural(endpoint.events.length, 'event')}` +
                 (endpoint.disabledAt === null
-                    ? '. '
-                    : ', still turned off by Mesub until it is enabled again. ') +
-                DATA_NOTICE,
+                    ? '.'
+                    : ', still turned off by Mesub until it is enabled again.') +
+                `${leftOut} ${DATA_NOTICE}`,
         };
     },
 });

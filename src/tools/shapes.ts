@@ -139,7 +139,7 @@ export const trialEndsAt = z
     .string()
     .nullable()
     .describe(
-        'When its free trial ends, or ended: nothing is charged before, and a date here never ' +
+        'When its free trial ends, or ended: Mesub charges nothing before, and a date here never ' +
             'means it paid. Null: no trial.',
     );
 
@@ -239,7 +239,7 @@ export const stopReason = (upper = false) => {
                 `${word(STOP_REASONS[3])}: the merchant stopped it, still said once the ` +
                 `subscriber cancels it (${word('cancelled')}). ` +
                 `${word(STOP_REASONS[4])}: the subscriber resumed it in their wallet after its ` +
-                'free trial; nothing is charged. ' +
+                'free trial; Mesub charges nothing. ' +
                 'Null otherwise, and on one stopped before Mesub recorded why. Any ' +
                 'other value is one Mesub added since: report it as it is.',
         );
@@ -393,10 +393,8 @@ export const planOutput = z.object({
     period_display: z
         .string()
         .describe('The period in words, such as "every month (30 days)". Quote this one.'),
-    trial_days: z
-        .number()
-        .nullable()
-        .describe('Days a new subscriber has free before the first charge. Null: no trial.'),
+    // Undescribed, like what a rule of one tool says already: this shape is in five results.
+    trial_days: z.number().nullable(),
     ends_at: nullableDate.describe(
         'Null: no end date. Else nobody has access after it, and subscriptions end there. ' +
             'An instant to the second, not a day.',

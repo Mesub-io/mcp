@@ -11,6 +11,7 @@ import {
     webhookOutput,
 } from './shapes.js';
 import { defineTool } from './tool.js';
+import { eventsTaken } from './trials.js';
 import { webhookEvents, webhookUrl } from './webhook-inputs.js';
 
 export const createWebhook = defineTool({
@@ -67,18 +68,20 @@ export const createWebhook = defineTool({
         openWorldHint: true,
     },
     handler: async ({ url, events, enabled, project: named }, { mesub, signal }) => {
+        const scope = { project: named, signal };
+        const { events: taken = events, leftOut } = await eventsTaken(events, mesub, scope);
         const {
             secret,
             project: echo,
             ...endpoint
-        } = await mesub.createWebhook({ url, events, enabled }, { project: named, signal });
+        } = await mesub.createWebhook({ url, events: taken, enabled }, scope);
         const project = actedOn(named, echo);
         return {
             data: { webhook: webhookOut(endpoint), secret, project },
             text:
                 inProject(project) +
                 `Webhook endpoint created, ${endpoint.enabled ? 'enabled' : 'disabled'}, for ` +
-                `${plural(endpoint.events.length, 'event')}. Its signing secret is in this ` +
+                `${plural(endpoint.events.length, 'event')}.${leftOut} Its signing secret is in this ` +
                 'result: write it to the environment of the receiving server, and never commit ' +
                 `it or log it. ${DATA_NOTICE}`,
         };
